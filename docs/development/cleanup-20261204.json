@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-04",
+  "method": "Windows Recycle Bin",
+  "files": [
+    {
+      "path": ".tools/particles-qa.mjs",
+      "bytes": 2167,
+      "status": "recycled",
+      "code": 0
+    },
+    {
+      "path": ".tools/cp-local.mjs",
+      "bytes": 17606,
+      "status": "recycled",
+      "code": 0
+    },
+    {
+      "path": ".tools/particle-browser-temp",
+      "bytes": 492,
+      "status": "recycled",
+      "code": 0
+    },
+    {
+      "path": ".tools/cool-particles-runtime/tmp",
+      "bytes": 9172,
+      "status": "recycled",
+      "code": 0
+    },
+    {
+      "path": ".tools/npm-cache",
+      "bytes": 108376319,
+      "status": "recycled",
+      "code": 0
+    },
+    {
+      "path": ".tools/cool-particles-runtime/node_modules/bun",
+      "bytes": 230776848,
+      "status": "recycled",
+      "code": 0
+    },
+    {
+      "path": ".tools/cool-particles-runtime/node_modules/@oven",
+      "bytes": 489,
+      "status": "recycled",
+      "code": 0
+    }
+  ],
+  "totalBytes": 339183093,
+  "retained": [
+    "source",
+    "tests",
+    "Playwright runtime",
+    "build output",
+    "backups",
+    "screenshots",
+    "preview service and data"
+  ]
+}

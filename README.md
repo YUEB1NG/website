@@ -1,18 +1,20 @@
 <p align="center"><img src="docs/brand/cover-ascii-dither-20261029.png" width="100%" alt="YUEB1NG 个人主页概念封面" /></p>
 
+当前版本：星体点云、26 个库内物件与六种随机切换已完成；like 恢复为日夜正文色。[本次发布与验证记录](docs/development/release-20261205.md)。
+
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
 # website · YUEB1NG
 
-**把星球 音乐和足球放进同一个交互场景**
+**把星球 音乐和粒子物件放进同一个交互场景**
 
-一个基于 TypeScript、Three.js 和 Cloudflare Worker 的个人主页：从蓝图开屏进入玻璃星球，在同一场景里探索音乐封面轨道、足球粒子重组、文字揭示与日夜主题。
+一个基于 TypeScript、Three.js 和 Cloudflare Worker 的个人主页：从蓝图开屏进入点云星球，在同一场景里探索音乐封面轨道、粒子物件变换、文字揭示与日夜主题。
 
 [在线体验](https://yueb1ng.com/) · [交互细节](docs/INTERACTIONS.zh-CN.md) · [后端与部署](docs/DEPLOY.md) · [贡献说明](CONTRIBUTING.md) · [素材来源](SOURCES.md)
 
 封面是 AI 概念插图；下面是实际公网页面截图。插图不代表额外功能、精确模型或截图。
 
-![公网桌面截图](docs/images/live-desktop.png)
+![历史公网桌面截图](docs/images/live-desktop.png)
 
 ## 开发过程公开记录
 
@@ -21,6 +23,8 @@
 [![ASCII + Dither development statistics](docs/development/conversation-stats-20261029.png)](docs/development/README.md)
 
 [完整统计与口径 / Full record](docs/development/README.md) · [JSON](docs/development/conversation-stats-20261029.json) · [记录模板 / Template](docs/development/TEMPLATE.md)
+
+[2026-11-11 本地待审核记录](docs/development/review-20261111.md)
 
 ## 快速开始
 

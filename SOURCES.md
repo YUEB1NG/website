@@ -3,7 +3,7 @@
 ## Wabi & More
 
 - Source: https://github.com/ImCitizen13/quattro4maggi
-- Local skill snapshot: `C:/Users/fx142/.codex/skills/quattro4maggi`, revision recorded by that skill as `2aeaa62`.
+- Local skill snapshot: `quattro4maggi local skill snapshot`, revision recorded by that skill as `2aeaa62`.
 - Main reference: `src/components/wabi-and-more/WabiTimerExperiment.tsx` and the supplied `assets/demos/wabi_demo.gif`.
 - `src/prism.ts` ports `BShader.ts`: same six prism colors, refraction 0.5, dispersion 0.9, edge width 0.1, specular 1, white halo 0.15 / spread 0.2. SkSL types and texture sampling are translated to GLSL; reversed smoothsteps are replaced with the equivalent defined GLSL expression.
 - `src/scene.ts` ports the hash, density, and twinkle formula from `src/components/common/StarsShader.tsx`. Source pixels and particle textures are rendered to a framebuffer, then refracted by the prism.
@@ -139,4 +139,24 @@ This section supersedes the earlier spherical mooncake, retained profile, eight-
 - Continued the inspected open-source React Bits / Three.js implementation. Replaced fixed rectangular studio lights with two lower-intensity, rounded lobes, moving in opposite azimuths at0.11 and0.083rad/s, with distinct elevation oscillations. This motion uses its own clock and freezes with reduced motion. No extra model spin or uncontrolled idle deformation.
 - Thinner shell (1.025 radius), IOR1.32, dispersion0.15, softer rim and less background mixing. Drag target stretch reduced from15% to11.76%, with more damping; the whole painted body still follows the same volume-preserving deformation.
 - Removed redundant full-screen canvas-to-texture uploads while Three.js draws portraits; the WebGL fallback still uploads its own layer and clears it on recovery. Reused temporary orbit vectors and skipped hidden Three.js draws in the resting state. Existing particle transitions and typography are preserved; name cadence is3000ms including the first reveal.
-- Project relocated and hash-verified at D:/Projects/yueb1ng-wabi. Standalone Node.js and a reusable Python launcher allow preview outside the desktop application's process job. Public hosting serves standard static output independently. Source licensing and existing public audience unchanged.
+- Project relocated and hash-verified at a standalone project directory. Standalone Node.js and a reusable Python launcher allow preview outside the desktop application's process job. Public hosting serves standard static output independently. Source licensing and existing public audience unchanged.
+
+
+## cool-particles point surfaces, 2026-12-04 (local review)
+
+- Source: https://skills.klvn.dev/cool-particles by Kelvin Adithya, MIT as declared in the user-supplied skill. Kit and provenance: src/vendor/cool-particles/.
+- Adapted its Pen API, seeded dots, spherical occlusion and light/dark dot language to the existing Three.js scene. Original planet textures and football art retain their separate existing rights.
+- All ten celestial bodies and historical footballs now render as 6000-point surfaces. Morphing shares exact destination buffers and shader; glass rendering is disabled. Existing text, cover motion and football year order remain unchanged.
+- Validation and known limits: docs/development/review-20261204.md. Not yet deployed.
+
+## Built-in library objects and random transitions, 2026-12-04 (local review)
+
+The former football sequence now uses all 24 original cool-particles objects and both scenes, with the original Pen methods and static/poster live geometry. Objects keep the site's slow rotation. Six one-shot transitions adapt the kit motion curves and shader formulae (assemble, disperse, morph, scan, repel, twinkle), selected by a non-repeating shuffle bag. Planet behavior and music covers remain. Original football code is retained as history but no longer imported by the scene. Node compatibility adds explicit .ts extensions in vendor imports. Validation: docs/development/review-20261204-library.md. Local only.
+
+## Juice detail polish, 2026-12-05 (local review)
+
+Juice supplied a generated reference through its official API. Incorporated only the object ink (#3159c1 / #dce4ff), like accent (#4356ff / #5b73ff), 150 ms / 0.96 press feedback, and 180 ms / 250 ms caption handoff. The user's existing layout, actual music covers and original cool-particles geometry take precedence over incompatible generated replacements. No generated photographs, third-party tracker or remote fonts were integrated. Full validation and generation usage: docs/development/review-20261205-juice.md.
+
+## Release correction, 2026-12-05
+
+The like accent from the Juice review was reverted at the user's request. It now uses the existing day/night text color, including hover; press and caption transitions remain. Earlier local-review entries describe historical snapshots. Current delivery status: docs/development/release-20261205.md.

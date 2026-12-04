@@ -1,0 +1,43 @@
+{
+  "snapshotAt": "2026-12-04T10:03:46.257894Z",
+  "scope": "Selected conversation cumulative snapshot, not this change alone; subsequent work excluded.",
+  "startedAt": "2026-10-14T12:10:24.540000Z",
+  "tokens": {
+    "input_tokens": 316940250,
+    "cached_input_tokens": 306907520,
+    "output_tokens": 911117,
+    "reasoning_output_tokens": 262626,
+    "total_tokens": 317851367
+  },
+  "turns": 115,
+  "toolCalls": 2200,
+  "failedTools": 181,
+  "compactions": 16,
+  "reconstructionWarnings": 19,
+  "timing": {
+    "totalMs": 311633165,
+    "localMs": 150305927,
+    "modelMs": 54891369,
+    "modelRecordedMs": 6914248,
+    "modelEstimatedMs": 47977121,
+    "unattributedMs": 106435869,
+    "turns": 115,
+    "timedTurns": 110,
+    "untimedTools": 0,
+    "missingTimingTools": 0,
+    "invalidTimingTools": 0,
+    "zeroDurationTools": 0,
+    "submillisecondTools": 113
+  },
+  "limits": [
+    "Input includes cached and repeatedly read context.",
+    "Reasoning output is included in output.",
+    "Timing includes estimates and network waits; not human hours or pure generation time.",
+    "No bill, raw logs, credentials or private paths exported."
+  ],
+  "delivery": {
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

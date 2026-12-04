@@ -1,6 +1,7 @@
 import './style.css';
 import { opening } from './blueprint';
 
+if(document.documentElement.dataset.loadFailed!=='true'){
 const app=document.querySelector<HTMLElement>('#wabi')!;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 app.inert=true;
@@ -13,3 +14,5 @@ void import('./main').catch(error=>{
   opening.finish();
   window.dispatchEvent(new Event('wabi:load-failed'));
 });
+
+}

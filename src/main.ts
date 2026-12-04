@@ -1,5 +1,6 @@
 import { startCoverUpdates, setCoverOrbitMode, loadFloatingCovers } from './assets';
 import { entranceState } from './entrance';
+import { ObjectCaption } from './object-caption';
 import { Scene } from './scene';
 import { opening as blueprint } from './blueprint';
 import { Planets, planetNames } from './planets';
@@ -15,7 +16,8 @@ const scene=new Scene($<HTMLCanvasElement>('#scene'));
 const planets=new Planets();
 const registration=document.querySelector<HTMLAnchorElement>('#registration');
 let entryAge=0,socialAlpha=0,registrationAlpha=0,socialAge=0,pressedParticle:number|null=null,lastObjectName='';
-const caption=$('#object-caption');
+const caption=$('#object-caption'),likeButton=$('#football-toggle');
+const captionSequence=new ObjectCaption();
 let planetIndex=2,hasEntered=false,queuedEntry=false,nameUnlocked=false,wordUnlocked=false;
 let orbit=false,holdTimer:ReturnType<typeof setTimeout>|undefined,held=false;
 function clearHold(){if(holdTimer!==undefined)clearTimeout(holdTimer);holdTimer=undefined;}
@@ -110,7 +112,11 @@ function updateDOM(){
     registration.style.pointerEvents=active&&a>.2?'auto':'none';
     registration.style.top=String(social.offsetTop+social.offsetHeight+8)+'px';
   }
-  caption.style.left=`${x}px`;caption.style.top=`${y+radius+21}px`;caption.style.opacity=String(active?opacity*(1-pull):0);
+  const objectUI=planets.objectUI;
+  const label=captionSequence.update(active?objectUI.name:'',performance.now(),reduced);
+  if(caption.textContent!==label.text)caption.textContent=label.text;
+  if(likeButton.getAttribute('aria-busy')!==String(objectUI.busy))likeButton.setAttribute('aria-busy',String(objectUI.busy));
+  caption.style.left=`${x}px`;caption.style.top=`${y+radius+21}px`;caption.style.opacity=String(active?opacity*(1-pull)*label.opacity:0);
   swipe.style.opacity=String(clamp((y+radius-(height-200/2.75-30))/30,0,1)*.8);
   return radius;
 }
@@ -124,8 +130,8 @@ document.querySelectorAll<HTMLButtonElement>('[data-reveal]').forEach(button=>bu
   if(button.dataset.reveal==='word'){wordUnlocked=open;wordStarted=performance.now();flipIndex=0;setWord(words[0]);}
 }));
 $('#theme-toggle').addEventListener('click',()=>{toggleTheme();});
-function syncObject(){const p=planets.diagnostics;lastObjectName=p.name;if(active)orb.setAttribute('aria-label',`${p.name}. Click to return to the transparent ring`);caption.textContent=p.mode==='football'?p.name:'';status.textContent=p.name;}
-$('#football-toggle').addEventListener('click',()=>{planets.nextFootball(reduced);syncObject();});
+function syncObject(){const p=planets.diagnostics;lastObjectName=p.name;if(active)orb.setAttribute('aria-label',`${p.name}. Click to return to the transparent ring`);status.textContent=p.name;}
+likeButton.addEventListener('click',()=>{likeButton.setAttribute('aria-busy','true');planets.nextFootball(reduced);syncObject();});
 $('#celebrate').addEventListener('click',()=>planets.celebrate(0,reduced));
 for(const event of ['contextmenu','selectstart','dragstart','copy'])document.addEventListener(event,e=>e.preventDefault());
 app.addEventListener('pointerdown',e=>{
@@ -234,9 +240,11 @@ function tick(now:number){
 document.addEventListener('visibilitychange',()=>{last=performance.now();});
 resize();
 await planets.ready;
+if(!document.querySelector<HTMLElement>('#site-fallback')!.hidden)throw new Error('Scene initialization exceeded the loading window');
 loadFloatingCovers();
 resize();
 blueprint.ready=true;
+window.dispatchEvent(new Event('wabi:scene-ready'));
 if(reduced){app.dataset.state='rest';$('#blueprint').hidden=true;app.inert=false;}
 last=performance.now();requestAnimationFrame(tick);startCoverUpdates();
 // Read-only diagnostics used by the browser smoke check.

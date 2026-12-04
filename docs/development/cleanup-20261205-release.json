@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-05",
+  "method": "Windows Recycle Bin",
+  "items": [
+    {
+      "path": ".tools/juice-browser-temp",
+      "bytes": 123,
+      "complete": true
+    }
+  ],
+  "retained": [
+    "source",
+    "tests",
+    "dist",
+    "release archive",
+    "rollback backups",
+    "cloud login profile"
+  ],
+  "temporaryAuthoringScriptsCreated": 0
+}

@@ -22,12 +22,12 @@ async function coverImage(cover:Cover):Promise<HTMLImageElement>{
  const key=coverKey(cover);
  const hit=cache.get(key);if(hit){cache.delete(key);cache.set(key,hit);return hit;}
  const result=(async()=>{
-  const image=new Image();image.crossOrigin='anonymous';image.fetchPriority='low';
+  const image=new Image();image.alt=cover.name+' — album artwork';image.crossOrigin='anonymous';image.fetchPriority='low';
   await new Promise<void>((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Cover timeout')),12000);image.onload=()=>{clearTimeout(timer);resolve()};image.onerror=()=>{clearTimeout(timer);reject(new Error('Cover failed'))};image.src=local.get(key)??cover.src;});
   await waitForQuiet();
   const canvas=document.createElement('canvas');canvas.width=canvas.height=160;const c=canvas.getContext('2d')!;
   c.beginPath();c.arc(80,80,78,0,Math.PI*2);c.clip();const scale=Math.max(160/image.width,160/image.height);c.drawImage(image,(160-image.width*scale)/2,(160-image.height*scale)/2,image.width*scale,image.height*scale);
-  const rounded=new Image();rounded.src=canvas.toDataURL('image/png');await rounded.decode();return rounded;
+  const rounded=new Image();rounded.alt=image.alt;rounded.src=canvas.toDataURL('image/png');await rounded.decode();return rounded;
  })();
  cache.set(key,result);while(cache.size>160)cache.delete(cache.keys().next().value!);
  result.catch(()=>cache.delete(key));return result;

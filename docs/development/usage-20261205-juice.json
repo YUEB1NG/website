@@ -1,0 +1,43 @@
+{
+  "snapshotAt": "2026-12-04T18:47:43.757895Z",
+  "startedAt": "2026-10-14T12:10:24.540000Z",
+  "cutoff": "2026-12-04T18:47:40.239000Z",
+  "timezone": "Asia/Shanghai",
+  "scope": "Selected conversation cumulative snapshot, not this change alone.",
+  "tokens": {
+    "input_tokens": 325776266,
+    "cached_input_tokens": 315611136,
+    "output_tokens": 950698,
+    "reasoning_output_tokens": 273773,
+    "total_tokens": 326726964
+  },
+  "uncachedInputTokens": 10165130,
+  "turns": 119,
+  "toolCalls": 2283,
+  "failedTools": 190,
+  "compactions": 16,
+  "reconstructionWarnings": 19,
+  "elapsedMs": 4430235699,
+  "activeTiming": null,
+  "activeTimingStatus": "Timing reader reported that the active log changed during reading; not recorded for this snapshot.",
+  "juice": {
+    "model": "juice-1",
+    "generations": 1,
+    "promptTokens": 12007,
+    "completionTokens": 17241,
+    "imagesGenerated": 10,
+    "imagesIntegrated": 0,
+    "elapsedMs": 113615
+  },
+  "limitations": [
+    "Cached input and repeated context are included in input.",
+    "Reasoning is already included in output.",
+    "Juice usage is separately reported, not part of conversation token totals.",
+    "Actual bill and task-specific active time are unrecorded."
+  ],
+  "delivery": {
+    "committed": false,
+    "pushed": false,
+    "deployed": false
+  }
+}

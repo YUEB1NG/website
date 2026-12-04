@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-05",
+  "method": "Windows Recycle Bin",
+  "items": [
+    {
+      "path": ".tools/particle-library-browser-temp",
+      "bytes": 123,
+      "status": "recycled",
+      "code": 0
+    },
+    {
+      "path": ".tools/cool-particles-runtime/tmp",
+      "bytes": 9162,
+      "status": "recycled",
+      "code": 0
+    }
+  ],
+  "totalBytes": 9285,
+  "retained": [
+    "source",
+    "tests",
+    "backup manifest",
+    "build output",
+    "browser evidence",
+    "preview service and data",
+    "reusable checker and Playwright"
+  ]
+}

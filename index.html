@@ -12,7 +12,7 @@
     </style>
     <meta name="theme-color" content="#2e6fff" />
     <script>(function(){var t=matchMedia('(prefers-color-scheme: dark)').matches?'night':'day';try{var saved=localStorage.getItem('yueb1ng-theme');if(saved==='night'||saved==='day')t=saved}catch(e){}var opening=!matchMedia('(prefers-reduced-motion: reduce)').matches;var color=opening?'#2e6fff':t==='day'?'#f4f6fa':'#000000';document.documentElement.dataset.theme=t;document.documentElement.dataset.opening=String(opening);document.documentElement.style.backgroundColor=color;document.documentElement.style.colorScheme=t==='day'?'light':'dark';document.querySelector('meta[name="theme-color"]').content=color})()</script>
-    <script>window.addEventListener('wabi:load-failed',function(){var root=document.documentElement;root.dataset.opening='false';var color=root.dataset.theme==='night'?'#000000':'#f4f6fa';root.style.backgroundColor=color;document.body.style.backgroundColor=color;document.querySelector('meta[name="theme-color"]').content=color;var sheet=document.getElementById('blueprint');if(sheet)sheet.hidden=true;var app=document.getElementById('wabi');if(app){app.inert=true;app.hidden=true}var panel=document.getElementById('site-fallback');panel.hidden=false;if(!navigator.onLine){document.getElementById('fallback-title').textContent='You’re offline';document.getElementById('fallback-description').textContent='Reconnect, then return to your little universe.'}document.getElementById('fallback-title').focus()});window.addEventListener('error',function(event){if(event.target instanceof HTMLScriptElement&&event.target.type==='module')window.dispatchEvent(new Event('wabi:load-failed'))},true);window.addEventListener('webglcontextlost',function(){window.dispatchEvent(new Event('wabi:load-failed'))},true)</script>
+    <script>window.addEventListener('wabi:load-failed',function(){var root=document.documentElement;root.dataset.loadFailed='true';root.dataset.opening='false';var color=root.dataset.theme==='night'?'#000000':'#f4f6fa';root.style.backgroundColor=color;document.body.style.backgroundColor=color;document.querySelector('meta[name="theme-color"]').content=color;var sheet=document.getElementById('blueprint');if(sheet)sheet.hidden=true;var app=document.getElementById('wabi');if(app){app.inert=true;app.hidden=true}var panel=document.getElementById('site-fallback');panel.hidden=false;if(!navigator.onLine){document.getElementById('fallback-title').textContent='You’re offline';document.getElementById('fallback-description').textContent='Reconnect, then return to your little universe.'}document.getElementById('fallback-title').focus()});window.addEventListener('error',function(event){if(event.target instanceof HTMLScriptElement&&event.target.type==='module')window.dispatchEvent(new Event('wabi:load-failed'))},true);window.addEventListener('webglcontextlost',function(){window.dispatchEvent(new Event('wabi:load-failed'))},true)</script>
     <title>YUEB1NG</title>
     <meta name="description" content="Hi There. I’m YUEB1NG · 悦饼. Learn, build and share — 星球、音乐和足球里的一点小惊喜" />
     <link rel="canonical" href="https://yueb1ng.com/" />
@@ -43,12 +43,14 @@
     <meta name="twitter:image:alt" content="YUEB1NG profile portrait with a blue orbit and Learn Build Share" />
     <link rel="image_src" href="https://yueb1ng.com/social/yueb1ng-square-v1.png" />
     <link rel="apple-touch-icon" href="/social/yueb1ng-square-v1.png" />
+    <link rel="icon" href="/social/yueb1ng-square-v1.png" type="image/png" sizes="480x480">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/system.css" />
     <link rel="preload" href="/fonts/neue-montreal.woff" as="font" type="font/woff" crossorigin />
+    <script defer src="/analytics.js"></script>
   </head>
   <body>
-    <main id="wabi" aria-label="Wabi interactive experience" data-state="intro" inert>
+    <main id="wabi" aria-label="Wabi interactive experience" data-state="intro" aria-busy="true" inert>
       <canvas id="scene" aria-hidden="true"></canvas>
       <button id="back" class="back" aria-label="Replay opening animation" title="Replay opening animation" data-blueprint="control">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
@@ -62,7 +64,7 @@
           <div class="english-name">I'm <button class="reveal-trigger" data-reveal="name" aria-expanded="false" aria-controls="name-content">YUE<span id="name-content" class="reveal-content" data-state="closed">B1NG</span></button></div>
           <div class="profile-name" lang="zh-CN" aria-hidden="true" inert><button id="theme-toggle" class="avatar-ring" type="button" aria-label="切换到星空夜间模式" aria-pressed="false" title="点击头像切换日夜"><img src="/avatar.jpg" alt="悦饼头像" width="30" height="30" draggable="false" /></button><span id="profile-label">悦饼</span></div>
         </div>
-        <p class="likes"><span>I <button id="football-toggle" class="quiet-trigger" aria-label="like — discover historic World Cup footballs">like</button> to</span> <button class="reveal-trigger word-trigger" data-reveal="word" aria-expanded="false" aria-controls="word-content"><span id="word-content" class="reveal-content" data-state="closed"><span id="flip-word" class="flip-word" aria-label="Learn"></span></span></button> <span id="everything">everything.</span></p>
+        <p class="likes"><span>I <button id="football-toggle" class="quiet-trigger" aria-label="like — discover particle objects">like</button> to</span> <button class="reveal-trigger word-trigger" data-reveal="word" aria-expanded="false" aria-controls="word-content"><span id="word-content" class="reveal-content" data-state="closed"><span id="flip-word" class="flip-word" aria-label="Learn"></span></span></button> <span id="everything">everything.</span></p>
       </section>
       <a id="social" class="social" href="https://x.com/yueb1ng" target="_blank" rel="noopener noreferrer" aria-label="Follow YUEB1NG on X" data-platform="x" data-region-ready="false" inert><span class="social-content"><span>Follow on</span><span class="social-icon"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M10.4883 14.651L15.25 21H22.25L14.3917 10.5223L20.9308 3H18.2808L13.1643 8.88578L8.75 3H1.75L9.26086 13.0145L2.31915 21H4.96917L10.4883 14.651ZM16.25 19L5.75 5H7.75L18.25 19H16.25Z"></path></svg></span><span class="social-account">@YUEB1NG</span></span></a>
       <!-- deployment-registration -->
@@ -71,6 +73,7 @@
       <button id="celebrate" class="sr-only" aria-label="Celebrate with Argentina stickers" inert>Celebrate</button>
     </main>
     <div id="blueprint" class="blueprint" aria-hidden="true"><div class="blue-sheet"><div class="blue-grid"></div><div id="drawing"></div></div><div class="wipe-edge"></div></div>
+    <p id="loading-hint" class="loading-hint" role="status" hidden>Loading your universe</p>
     <section id="site-fallback" class="site-fallback" hidden aria-labelledby="fallback-title">
       <div class="system-shell"><p class="system-mark" style="--i:0">YUEB1NG / A LITTLE UNIVERSE</p><div class="system-orbit" aria-hidden="true" style="--i:1"><pre>       . : + : .
     . : + # # + : .
@@ -84,6 +87,14 @@
        . : + : .</pre></div><h2 id="fallback-title" tabindex="-1" style="--i:2">A small pause in orbit</h2><p id="fallback-description" class="system-description" style="--i:3">The scene couldn’t start. Check your connection or try opening this page in your browser.</p><div class="system-actions" style="--i:4"><button class="system-action" type="button" onclick="location.reload()">Try again</button><a class="system-action" href="https://x.com/yueb1ng" rel="noopener noreferrer">Find YUEB1NG on X</a></div></div>
     </section>
     <noscript><style>#blueprint,#wabi{display:none}body{background:#f4f6fa!important;color:#273242}.no-script{position:fixed;inset:0;display:grid;place-content:center;padding:32px;text-align:center;font:18px/1.6 Arial,sans-serif}</style><section class="no-script"><h1>YUEB1NG</h1><p>Enable JavaScript to explore this little universe</p><a href="https://x.com/yueb1ng">Find YUEB1NG on X</a></section></noscript>
+    <script>(function(){
+      var app=document.getElementById('wabi'),hint=document.getElementById('loading-hint');
+      var slow=setTimeout(function(){if(app.getAttribute('aria-busy')==='true')hint.hidden=false},6000);
+      var stalled=setTimeout(function(){if(app.getAttribute('aria-busy')==='true')window.dispatchEvent(new Event('wabi:load-failed'))},35000);
+      function done(){clearTimeout(slow);clearTimeout(stalled);hint.hidden=true;app.setAttribute('aria-busy','false')}
+      window.addEventListener('wabi:scene-ready',done,{once:true});
+      window.addEventListener('wabi:load-failed',done,{once:true});
+    })()</script>
     <script type="module" src="/src/bootstrap.ts" onerror="window.dispatchEvent(new Event('wabi:load-failed'))"></script>
   </body>
 </html>

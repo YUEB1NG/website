@@ -71,3 +71,19 @@ html,body,#wabi,#wabi *{-webkit-user-select:none;user-select:none;-webkit-touch-
 .social,.registration{transition:color .25s;will-change:opacity}
 .registration:hover,.registration:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .registration:active{color:var(--blue)}
+
+/* Visible only for a slow initial load; normal blueprint timing is unchanged. */
+.loading-hint{position:fixed;z-index:30;left:24px;right:24px;bottom:max(24px,env(safe-area-inset-bottom));margin:0;text-align:center;font:12px Geist Mono,monospace;letter-spacing:.03em;color:var(--ink);animation:loading-hint-in .5s ease both}
+.loading-hint[hidden]{display:none}
+@keyframes loading-hint-in{from{opacity:0;transform:translateY(5px)}to{opacity:.8;transform:none}}
+@media(prefers-reduced-motion:reduce){.loading-hint{animation:none}}
+html[data-opening=true] .loading-hint{color:#fff}
+
+/* Juice reference: 150 ms press feedback, 250 ms label fade; like inherits the theme ink.
+   Existing layout, type and media stay as requested. */
+#football-toggle{display:inline-block;color:var(--ink);transition:scale .15s ease,opacity .15s ease}
+@media(hover:hover){#football-toggle:hover{opacity:.85;scale:1}}
+#football-toggle:active{scale:.96}
+#football-toggle[aria-busy=true]{opacity:.85}
+.object-caption{transition:opacity .25s ease}
+@media(prefers-reduced-motion:reduce){#football-toggle,.object-caption{transition:none}}

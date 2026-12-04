@@ -1,0 +1,34 @@
+{
+  "snapshotAt": "2026-12-04T11:26:40.444468Z",
+  "startedAt": "2026-10-14T12:10:24.540000Z",
+  "cutoff": "2026-12-04T11:26:36.388000Z",
+  "timezone": "Asia/Shanghai",
+  "scope": "Selected conversation cumulative snapshot; not this task alone. No raw messages or private paths.",
+  "tokens": {
+    "input_tokens": 319495184,
+    "cached_input_tokens": 309394432,
+    "output_tokens": 929271,
+    "reasoning_output_tokens": 265246,
+    "total_tokens": 320424455
+  },
+  "uncachedInputTokens": 10100752,
+  "turns": 116,
+  "toolCalls": 2236,
+  "failedTools": 186,
+  "compactions": 16,
+  "reconstructionWarnings": 19,
+  "elapsedMs": 4403771848,
+  "activeTiming": null,
+  "activeTimingStatus": "Unrecorded in this snapshot: timing reader twice reported that the active log changed during reading.",
+  "limitations": [
+    "Input includes cached and repeated context.",
+    "Reasoning is included in output; do not add twice.",
+    "Elapsed includes inactivity and waits; not working hours.",
+    "No bill or cost claim. Later work excluded."
+  ],
+  "delivery": {
+    "commit": false,
+    "push": false,
+    "deployment": false
+  }
+}

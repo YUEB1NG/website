@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { createDotSurface, dotMaterial } from './point-style.ts';
+import { transitionMotionAt, transitionMotions, type TransitionMotion } from './particle-motions.ts';
 
 type Surface={positions:Float32Array;colors:Float32Array};
-const count=1500;
+const count=6000;
+const dotSurfaces=new WeakMap<THREE.Object3D|THREE.Texture,ReturnType<typeof createDotSurface>>();
 type Triangles={areas:Float64Array;total:number};
 const triangles=new WeakMap<THREE.BufferGeometry,Triangles>();
 const texturePixels=new WeakMap<THREE.Texture,ImageData>();
@@ -27,6 +30,7 @@ function surface(root:THREE.Object3D,space:THREE.Matrix4):Surface {
   let total=0;
   root.traverseVisible(object=>{
     if(!(object instanceof THREE.Mesh)||object.userData.transitionIgnore)return;
+    if(object.geometry instanceof THREE.SphereGeometry&&object.geometry.parameters.radius<.99)return;
     const material=object.material as THREE.MeshPhongMaterial;
     if(Array.isArray(material)||material.transparent||material instanceof THREE.ShaderMaterial)return;
     const table=triangleTable(object.geometry);if(!table.total)return;
@@ -43,7 +47,7 @@ function surface(root:THREE.Object3D,space:THREE.Matrix4):Surface {
     const ids=[0,1,2].map(k=>index?index.getX(face+k):face+k),s=Math.sqrt(rand()),t=rand(),weights=[1-s,s*(1-t),s*t];
     point.set(0,0,0);uvPoint.set(0,0);let cr=0,cg=0,cb=0;
     for(let k=0;k<3;k++){const n=ids[k],weight=weights[k];point.x+=p.getX(n)*weight;point.y+=p.getY(n)*weight;point.z+=p.getZ(n)*weight;if(uv){uvPoint.x+=uv.getX(n)*weight;uvPoint.y+=uv.getY(n)*weight;}if(vertexColor){cr+=vertexColor.getX(n)*weight;cg+=vertexColor.getY(n)*weight;cb+=vertexColor.getZ(n)*weight;}}
-    point.applyMatrix4(matrix).toArray(positions,i*3);color.copy(material.color??new THREE.Color('white'));
+    point.applyMatrix4(matrix).multiplyScalar(1.006).toArray(positions,i*3);color.copy(material.color??new THREE.Color('white'));
     if(vertexColor&&material.vertexColors){color.r*=cr;color.g*=cg;color.b*=cb;}
     const map=material.map;
     if(map?.image){
@@ -54,6 +58,38 @@ function surface(root:THREE.Object3D,space:THREE.Matrix4):Surface {
     }
     color.toArray(colors,i*3);
   }
+  // A Fibonacci lattice reads as a designed dot surface rather than random dust.
+  // Reproject the sampled panel colours onto that stable lattice during prewarm.
+  const sourcePositions=positions.slice(),sourceColors=colors.slice(),bins=new Map<string,number[]>();
+  const bucket=(x:number,y:number,z:number)=>[Math.floor((x+1)*10),Math.floor((y+1)*10),Math.floor((z+1)*10)];
+  for(let i=0;i<count;i++){const n=i*3,r=Math.hypot(...sourcePositions.subarray(n,n+3));if(!r)continue;const key=bucket(sourcePositions[n]/r,sourcePositions[n+1]/r,sourcePositions[n+2]/r).join(',');const list=bins.get(key)??[];list.push(i);bins.set(key,list);}
+  const image=root instanceof THREE.Mesh?(root.material as THREE.MeshPhongMaterial).map:null;
+  const pixels=image?texturePixels.get(image):undefined;
+  for(let i=0;i<count;i++){
+    const y=1-2*(i+.5)/count,a=i*2.39996323,r=Math.sqrt(1-y*y),x=Math.cos(a)*r,z=Math.sin(a)*r;
+    positions.set([x*1.006,y*1.006,z*1.006],i*3);
+    if(pixels&&image){
+      uvPoint.set((Math.atan2(z,-x)/(Math.PI*2)+1)%1,Math.asin(y)/Math.PI+.5);image.transformUv(uvPoint);
+      const n=(Math.max(0,Math.min(127,Math.floor(uvPoint.y*128)))*128+Math.max(0,Math.min(127,Math.floor(uvPoint.x*128))))*4;
+      color.setRGB(pixels.data[n]/255,pixels.data[n+1]/255,pixels.data[n+2]/255,THREE.SRGBColorSpace);
+      if((image.image as HTMLImageElement).src?.includes('earth_daymap')){
+        const ocean=color.b>color.g*1.25&&color.b>color.r*1.6;
+        const brightness=(color.r+color.g+color.b)/3;
+        if(ocean)color.setRGB(.015,.055,.14);
+        else color.setRGB(.35+brightness*.4,.58+brightness*.25,.78+brightness*.2);
+      }
+      color.toArray(colors,i*3);
+    }else{
+      const b=bucket(x,y,z);let best=-1,distance=Infinity;
+      for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){
+        for(const j of bins.get([b[0]+dx,b[1]+dy,b[2]+dz].join(','))??[]){
+          const n=j*3,d=(sourcePositions[n]-x)**2+(sourcePositions[n+1]-y)**2+(sourcePositions[n+2]-z)**2;
+          if(d<distance){best=j;distance=d;}
+        }
+      }
+      if(best>=0)colors.set(sourceColors.subarray(best*3,best*3+3),i*3);
+    }
+  }
   return {positions,colors};
 }
 
@@ -61,7 +97,14 @@ function surface(root:THREE.Object3D,space:THREE.Matrix4):Surface {
 export function prepareDissolve(root:THREE.Object3D){root.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!m.transparent&&!(m instanceof THREE.ShaderMaterial)&&!m.alphaHash){m.alphaHash=true;m.needsUpdate=true;}});}
 export function prepareFootballSurface(target:THREE.Object3D,key:THREE.Object3D|THREE.Texture=target){
   target.updateWorldMatrix(true,true);
-  preparedSurfaces.set(key,surface(target,target.matrixWorld.clone().invert()));
+  if(!preparedSurfaces.has(key))preparedSurfaces.set(key,target.userData.particleSurface??surface(target,target.matrixWorld.clone().invert()));
+  let dots=dotSurfaces.get(key);
+  if(!dots){dots=createDotSurface(preparedSurfaces.get(key)!);dotSurfaces.set(key,dots);}
+  for(const child of [...target.children])if(child.userData.dotSurface)child.removeFromParent();
+  target.add(dots);
+  if(target.userData.particleSurface){dots.material.uniforms.openSurface.value=1;dots.material.uniforms.objectStyle.value=1;}
+  // Keep opaque geometry only as the depth shell for covers and hidden dots.
+  target.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])m.colorWrite=false;});
 }
 /** Reuse samples in object space; rotation and drag are applied at the instant of the tap. */
 function sourceSurface(source:THREE.Object3D,root:THREE.Group):Surface{
@@ -80,21 +123,12 @@ function transformSurface(cached:Surface,matrix:THREE.Matrix4):Surface{
 export function createFootballParticles(){
     const scatter=new Float32Array(count*3),delay=new Float32Array(count);
     for(let i=0;i<count;i++){
-      const a=i*2.399963229728653,y=1-2*(i+.5)/count,r=Math.sqrt(1-y*y),spread=1.7+((i*37)%101)/101*.7;
-      scatter.set([Math.cos(a)*r*spread,y*1.55,Math.sin(a)*r*spread],i*3);delay[i]=(i%17)/17*.055;
+      const a=i*2.399963229728653,y=1-2*(i+.5)/count,r=Math.sqrt(1-y*y),spread=1.35+((i*37)%101)/101*.55;
+      scatter.set([Math.cos(a)*r*spread,y*1.35,Math.sin(a)*r*spread],i*3);delay[i]=(i%17)/17*.055;
     }
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('destination',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('scatter',new THREE.BufferAttribute(scatter,3));geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('targetColor',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('delay',new THREE.BufferAttribute(delay,1));
-    const material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,vertexColors:true,uniforms:{progress:{value:0},pointSize:{value:3},opacity:{value:0},destinationMatrix:{value:new THREE.Matrix4()}},
-      vertexShader:`attribute vec3 destination;attribute vec3 scatter;attribute vec3 targetColor;attribute float delay;uniform float progress;uniform float pointSize;uniform mat4 destinationMatrix;varying vec3 vTint;
-        void main(){float p=clamp((progress-delay)/(1.-delay),0.,1.);float outT=clamp(p/.38,0.,1.);outT=outT*outT*outT*(outT*(outT*6.-15.)+10.);float inT=smoothstep(.36,.82,p);
-        vec3 cloud=scatter;float swirl=sin(p*3.14159265)*.18;cloud.x+=sin(scatter.z*2.+p*5.)*swirl;cloud.y+=cos(scatter.x*3.+p*4.)*swirl;
-        vec3 landing=(destinationMatrix*vec4(destination,1.)).xyz;vec3 pos=mix(mix(position,cloud,outT),landing,inT);vTint=mix(color,targetColor,smoothstep(.32,.88,p));gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);gl_PointSize=pointSize*(.8+.2*sin(delay*70.))*(1.-.35*smoothstep(.78,1.,p));}`,
-      fragmentShader:`uniform float opacity;varying vec3 vTint;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vTint,opacity*(1.-smoothstep(.28,.5,d)));
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`
-    });
+    const material=dotMaterial(true);material.uniforms.opacity.value=0;
     const points=new THREE.Points(geometry,material);points.frustumCulled=false;points.renderOrder=8;return points;
 }
 
@@ -108,20 +142,25 @@ export class FootballTransition {
   private incoming=new Map<THREE.Material,{opacity:number}>();
   private sources:THREE.Object3D[];
   private sourceVisibility:boolean[];
-  constructor(root:THREE.Group,target:THREE.Group,points:ReturnType<typeof createFootballParticles>,source:THREE.Object3D){
-    this.target=target;this.sources=[...root.children];this.sourceVisibility=this.sources.map(o=>o.visible);
+  readonly motion:TransitionMotion;
+  constructor(root:THREE.Group,target:THREE.Group,points:ReturnType<typeof createFootballParticles>,source:THREE.Object3D,motion:TransitionMotion='morph'){
+    this.motion=motion;this.target=target;this.sources=[...root.children];this.sourceVisibility=this.sources.map(o=>o.visible);
     root.updateWorldMatrix(true,true);
     target.updateMatrix();
     const prepared=preparedSurfaces.get(target);
     const from=sourceSurface(source,root),to=prepared??surface(target,target.matrixWorld.clone().invert());
-    this.points=points;this.points.material.uniforms.destinationMatrix.value.copy(target.matrix);
+    this.points=points;
+    this.points.material.uniforms.motionKind.value=transitionMotions.indexOf(this.motion);
+    this.points.material.uniforms.sourceOpen.value=source.userData.particleSurface?1:0;
+    this.points.material.uniforms.targetOpen.value=target.userData.particleSurface?1:0;
+    this.points.material.uniforms.destinationMatrix.value.copy(target.matrix);
     for(const [name,values] of Object.entries({position:from.positions,destination:to.positions,color:from.colors,targetColor:to.colors})){
       const attribute=this.points.geometry.getAttribute(name) as THREE.BufferAttribute;(attribute.array as Float32Array).set(values);attribute.needsUpdate=true;
     }
     this.points.material.uniforms.progress.value=0;this.points.material.uniforms.opacity.value=0;
-    const remember=(object:THREE.Object3D,map:typeof this.outgoing)=>object.traverseVisible(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!map.has(m)){map.set(m,{opacity:m.opacity});}});
+    const remember=(object:THREE.Object3D,map:typeof this.outgoing)=>object.traverseVisible(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Points)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!map.has(m)){map.set(m,{opacity:m.opacity});}});
     remember(root,this.outgoing);remember(target,this.incoming);
-    this.incoming.forEach((_,m)=>m.opacity=0);
+    this.incoming.forEach((_,m)=>{m.opacity=0;if(m instanceof THREE.ShaderMaterial&&m.uniforms.opacity)m.uniforms.opacity.value=0;});
     target.visible=false;root.add(target,this.points);
   }
   tick(dt:number,radius:number,pixelRatio:number,reduced:boolean){
@@ -129,10 +168,13 @@ export class FootballTransition {
     // The destination and its sampled particle surface share the same moving pose.
     if(!reduced)this.target.rotation.y+=dt*.08;
     this.target.updateMatrix();this.points.material.uniforms.destinationMatrix.value.copy(this.target.matrix);
-    this.points.material.uniforms.progress.value=t;this.points.material.uniforms.pointSize.value=Math.min(5,radius*.05)*pixelRatio;
+    const state=transitionMotionAt(this.motion,t),u=this.points.material.uniforms;
+    u.objectStyle.value=THREE.MathUtils.lerp(u.sourceOpen.value,u.targetOpen.value,THREE.MathUtils.smoothstep(t,.2,.7));
+    u.gather.value=state.gather;u.burst.value=state.burst;u.scan.value=state.scan;u.twinkle.value=state.twinkle;u.motionEnvelope.value=state.envelope;u.repel.value.set(...state.repel);
+    this.points.material.uniforms.progress.value=t;this.points.material.uniforms.pointSize.value=Math.max(1.4,Math.min(2.5,radius*.030))*pixelRatio;
     this.points.material.uniforms.opacity.value=THREE.MathUtils.smoothstep(t,0,.09)*(1-THREE.MathUtils.smoothstep(t,.82,1));
     const old=1-THREE.MathUtils.smoothstep(t,0,.13),next=THREE.MathUtils.smoothstep(t,.78,1);
-    this.outgoing.forEach((base,m)=>{m.opacity=base.opacity*old;if(m instanceof THREE.ShaderMaterial&&m.uniforms.opacity)m.uniforms.opacity.value=m.opacity;});this.incoming.forEach((base,m)=>m.opacity=base.opacity*next);
+    this.outgoing.forEach((base,m)=>{m.opacity=base.opacity*old;if(m instanceof THREE.ShaderMaterial&&m.uniforms.opacity)m.uniforms.opacity.value=m.opacity;});this.incoming.forEach((base,m)=>{m.opacity=base.opacity*next;if(m instanceof THREE.ShaderMaterial&&m.uniforms.opacity)m.uniforms.opacity.value=m.opacity;});
     this.sources.forEach((o,i)=>o.visible=this.sourceVisibility[i]&&old>0);this.target.visible=next>0;
     return t===1;
   }
@@ -142,5 +184,5 @@ export class FootballTransition {
   }
   get shellPresence(){const t=this.age/this.duration;return 1-THREE.MathUtils.smoothstep(this.age/this.duration,0,.13)+THREE.MathUtils.smoothstep(t,.78,1);}
   get landingMix(){return THREE.MathUtils.smoothstep(this.age/this.duration,.4,.78);}
-  get diagnostics(){return {shellPresence:this.shellPresence,landingMix:this.landingMix,targetAngle:this.target.rotation.y,progress:this.age/this.duration,particles:count,sourceCount:this.sources.length,sourceVisible:this.sources.filter(o=>o.visible).length,targetVisible:this.target.visible};}
+  get diagnostics(){return {motion:this.motion,shellPresence:this.shellPresence,landingMix:this.landingMix,targetAngle:this.target.rotation.y,progress:this.age/this.duration,particles:count,sourceCount:this.sources.length,sourceVisible:this.sources.filter(o=>o.visible).length,targetVisible:this.target.visible};}
 }

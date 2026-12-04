@@ -1,18 +1,20 @@
 <p align="center"><img src="docs/brand/cover-ascii-dither-20261029.png" width="100%" alt="YUEB1NG website concept cover" /></p>
 
+Current version: point-surface planets, 26 library objects and six randomized transitions. The like link uses the theme text color. [Release and verification record](docs/development/release-20261205.md).
+
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
 # website · YUEB1NG
 
-**Planets, music and football in one interactive scene**
+**Planets, music and particle objects in one interactive scene**
 
-A personal website built with TypeScript, Three.js and a Cloudflare Worker. Move from a blueprint opening into a glass planet, music-cover orbits, football particle reconstruction, text reveals and day/night themes.
+A personal website built with TypeScript, Three.js and a Cloudflare Worker. Move from a blueprint opening into a point-surface planet, music-cover orbits, particle-object transitions, text reveals and day/night themes.
 
 [Live website](https://yueb1ng.com/) · [Interaction notes](docs/INTERACTIONS.zh-CN.md) · [Backend and deployment](docs/DEPLOY.md) · [Contributing](CONTRIBUTING.md) · [Sources](SOURCES.md)
 
 The cover is an AI concept illustration. The following image is an actual public-page screenshot. The illustration does not establish additional features or exact geometry.
 
-![Actual desktop screenshot](docs/images/live-desktop.png)
+![Historical production desktop screenshot](docs/images/live-desktop.png)
 
 ## Development process record
 
@@ -21,6 +23,8 @@ Sanitized historical statistics cover tokens, conversation turns, tool calls, ti
 [![ASCII + Dither development statistics](docs/development/conversation-stats-20261029.png)](docs/development/README.md)
 
 [完整统计与口径 / Full record](docs/development/README.md) · [JSON](docs/development/conversation-stats-20261029.json) · [记录模板 / Template](docs/development/TEMPLATE.md)
+
+[2026-11-11 local review record](docs/development/review-20261111.md)
 
 ## Quick start
 
@@ -49,7 +53,7 @@ The frontend is emitted to `dist/client/` and the backend Worker to `dist/server
 | Drag the transparent circle upward, click Start, or press Enter / ↑ | Enter the scene |
 | Click the celestial body | Return to the circle; re-enter to explore another body |
 | Hold for 550 ms or press O | Move the same music covers into or out of an elliptical orbit |
-| Click like | Reconstruct the next historical football using particles |
+| Click like | Switch among 26 objects and scenes with a random particle transition |
 | Click the name and Learn | Reveal text or cycle Learn / Build / Share |
 | Click the avatar | Switch and save a manual theme preference |
 | Click a floating cover or Celebrate | Release stickers |

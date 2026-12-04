@@ -1,0 +1,45 @@
+{
+  "cutoff": "2026-11-11T02:13:27.780720Z",
+  "timezone": "Asia/Shanghai",
+  "startedAt": "2026-10-14T12:10:24.540000Z",
+  "scope": {
+    "tokens": "selected session plus available recursive subagents",
+    "turnsAndTiming": "selected session only",
+    "snapshot": "cumulative historical snapshot; excludes later work"
+  },
+  "tokens": {
+    "input_tokens": 308573069,
+    "cached_input_tokens": 299246336,
+    "output_tokens": 884649,
+    "reasoning_output_tokens": 253914,
+    "total_tokens": 309457718,
+    "uncached_input_tokens": 9326733
+  },
+  "turns": 112,
+  "toolCalls": 2125,
+  "failedTools": 175,
+  "compactions": 15,
+  "trajectoryWarningCount": 19,
+  "timingCutoff": "2026-11-11T02:14:27.309599Z",
+  "timing": {
+    "totalMs": 310136139,
+    "localMs": 149872889,
+    "modelMs": 53934153,
+    "modelRecordedMs": 6568082,
+    "modelEstimatedMs": 47366071,
+    "unattributedMs": 106329097,
+    "turns": 112,
+    "timedTurns": 107,
+    "untimedTools": 0,
+    "missingTimingTools": 0,
+    "invalidTimingTools": 0,
+    "zeroDurationTools": 0,
+    "submillisecondTools": 100
+  },
+  "limitations": [
+    "Cached input is a subset of input; reasoning output is a subset of output.",
+    "Cumulative repeated context, not unique written content or an invoice.",
+    "Model estimated time includes response/network/queue waits; unattributed time stays separate.",
+    "Overlapping turn/item warnings limit exact timing attribution."
+  ]
+}
