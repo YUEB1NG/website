@@ -1,0 +1,94 @@
+{
+  "verifiedAt": "2026-12-06T02:49:06+08:00",
+  "timezone": "Asia/Shanghai",
+  "productionSourceCommit": "33b64515b956c4396f98a0f501ccacd8d59ae4a0",
+  "rollbackSourceCommit": "79ba772c4ba040b66387908deceb379d83de68a0",
+  "githubCi": {
+    "url": "https://github.com/YUEB1NG/website/actions/runs/47436344760",
+    "status": "success"
+  },
+  "deployment": {
+    "host": "Aliyun",
+    "releaseManifestFiles": 235,
+    "byteExactFiles": 220,
+    "lineEndingOnlyDifferences": 15,
+    "transferBundleBytes": 221436,
+    "transferBundleSha256": "0cc8f9e33467a56e9b47bf72c5cb58c0e619c30bb97306a06eb497848b72aa49",
+    "service": "active",
+    "httpsProxy": "active",
+    "playlistTimer": "active",
+    "playlistLastRun": "success",
+    "playlistNextRun": "2026-12-07T00:00:00+08:00"
+  },
+  "http": {
+    "yueb1ng.com": {
+      "home": 200,
+      "share": 200,
+      "missingPage": 404,
+      "missingAsset": 404,
+      "registration": true,
+      "playlistCovers": 139,
+      "analyticsEnabled": false,
+      "assetHashes": {
+        "assets/index-CEfUIkxa.css": "438a862644bb97e2fa1b7524a825ddbab7db9fdd465a534e9a1742890b7a8ec5",
+        "assets/index-DY4dGAbN.js": "326490df02dcb6237abc1787e2ea31e147ac3c46c073fa7656f3f9526050cc40",
+        "assets/main-JrBo775l.js": "1dba870115e5df31ec8a7e698c6ebdabdec46c6662e6a81f6989ba7dfd0c6cac",
+        "social/yueb1ng-square-v1.png": "05e1ec6a4af1b3b04ea00974a64578ac212a50915d62e85b0d2cf4e712097bf2"
+      }
+    },
+    "www.yueb1ng.com": {
+      "home": 200,
+      "share": 200,
+      "missingPage": 404,
+      "missingAsset": 404,
+      "registration": true,
+      "playlistCovers": 139,
+      "analyticsEnabled": false,
+      "assetHashes": {
+        "assets/index-CEfUIkxa.css": "438a862644bb97e2fa1b7524a825ddbab7db9fdd465a534e9a1742890b7a8ec5",
+        "assets/index-DY4dGAbN.js": "326490df02dcb6237abc1787e2ea31e147ac3c46c073fa7656f3f9526050cc40",
+        "assets/main-JrBo775l.js": "1dba870115e5df31ec8a7e698c6ebdabdec46c6662e6a81f6989ba7dfd0c6cac",
+        "social/yueb1ng-square-v1.png": "05e1ec6a4af1b3b04ea00974a64578ac212a50915d62e85b0d2cf4e712097bf2"
+      }
+    }
+  },
+  "browser": {
+    "viewport": [
+      390,
+      844
+    ],
+    "dayLike": "rgb(39, 50, 66)",
+    "nightLike": "rgb(255, 255, 255)",
+    "hover": true,
+    "firstObject": "gem",
+    "pageErrors": []
+  },
+  "limits": {
+    "actualMobileDeviceTested": false,
+    "actualXCardRendered": false
+  },
+  "cleanup": {
+    "local": [
+      {
+        "name": "deploy-33b6451-transfer",
+        "bytes": 879720,
+        "recycled": true
+      },
+      {
+        "name": "screenshot-1796496190020.png",
+        "bytes": 66893,
+        "recycled": true
+      }
+    ],
+    "localBytes": 946613,
+    "serverMethod": "Freedesktop Trash",
+    "serverFiles": {
+      "partial-github-source-archive": 3641344,
+      "bundle.b64": 83,
+      "transfer.b64": 295537,
+      "update.tar.gz": 221436
+    },
+    "serverBytes": 4158400
+  },
+  "usage": "See usage-20261205-juice.json for the last conversation snapshot. Deployment-only tokens, activity and billing are unrecorded."
+}
