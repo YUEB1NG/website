@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createDotSurface, dotMaterial } from './point-style.ts';
-import { transitionMotionAt, transitionMotions, type TransitionMotion } from './particle-motions.ts';
+import { createFlightState, handoffAngle, transitionMotionAt, transitionMotions, type TransitionMotion } from './particle-motions.ts';
 
 type Surface={positions:Float32Array;colors:Float32Array};
 const count=6000;
@@ -168,12 +168,16 @@ export function prepareSolidSurface(object:THREE.Object3D,map?:THREE.Texture){
 }
 
 export function createFootballParticles(){
+    // Reuse the surface capacity, not its density. A stable seed lets each
+    // grain peel away and fade back in at exactly the same point on replay.
     const scatter=new Float32Array(count*3),delay=new Float32Array(count);
+    let key=930811;
+    const roll=()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296);
     for(let i=0;i<count;i++){
-      const a=i*2.399963229728653,y=1-2*(i+.5)/count,r=Math.sqrt(1-y*y),spread=1.35+((i*37)%101)/101*.55;
-      const n=i*3;
-      scatter[n]=Math.cos(a)*r*spread;scatter[n+1]=y*1.35;scatter[n+2]=Math.sin(a)*r*spread;
-      delay[i]=(i%17)/17*.055;
+      scatter[i*3]=roll()*2-1;                         // arc length
+      scatter[i*3+1]=(roll()+roll()-1);               // across each seam
+      scatter[i*3+2]=roll()<.70?roll():-roll();      // front / return
+      delay[i]=roll();                                // stable density rank
     }
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('destination',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('scatter',new THREE.BufferAttribute(scatter,3));geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('targetColor',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('delay',new THREE.BufferAttribute(delay,1));
@@ -192,9 +196,20 @@ export class FootballTransition {
   private sources:THREE.Object3D[];
   private sourceVisibility:boolean[];
   readonly motion:TransitionMotion;
+  private readonly source:THREE.Object3D;
+  private readonly sourceAngle:number;
+  private readonly sourceRate:number;
+  private readonly flight=createFlightState();
+  private readonly initialInverse=new THREE.Matrix4();
+  private readonly localSpin=new THREE.Matrix4();
+  private turn=0;
   constructor(root:THREE.Group,target:THREE.Group,points:ReturnType<typeof createFootballParticles>,source:THREE.Object3D,motion:TransitionMotion='morph'){
     this.motion=motion;this.target=target;this.sources=[...root.children];this.sourceVisibility=this.sources.map(o=>o.visible);
+    this.source=source;
+    this.sourceAngle=source.rotation.y;
+    this.sourceRate=source.userData.handoffSpin ?? .08;
     root.updateWorldMatrix(true,true);
+    this.initialInverse.copy(source.matrix).invert();
     target.updateMatrix();
     const prepared=preparedSurfaces.get(target);
     const from=sourceSurface(source,root),to=prepared??surface(target,target.matrixWorld.clone().invert());
@@ -214,10 +229,20 @@ export class FootballTransition {
   }
   tick(dt:number,radius:number,pixelRatio:number,reduced:boolean){
     this.age=reduced?this.duration:Math.min(this.duration,this.age+dt);const t=this.age/this.duration;
-    // The destination and its sampled particle surface share the same moving pose.
-    if(!reduced)this.target.rotation.y+=dt*.08;
+    // Samples were baked in the source's initial pose. Subtract only that
+    // pose so a tilted planet rotates about its actual local axis as it sheds.
+    this.turn = reduced ? 0 : handoffAngle(this.age,this.duration,this.sourceRate);
+    this.target.rotation.y = this.source.rotation.y = this.sourceAngle + this.turn;
+    this.source.updateMatrix();
+    this.localSpin.multiplyMatrices(this.source.matrix,this.initialInverse);
+    const u=this.points.material.uniforms;
+    u.sourceSpin.value.copy(this.localSpin);
+    // A moving pair of open seams: the hero strand visits the front as its
+    // counterstrand rolls behind. Same angular velocity as both real meshes.
+    u.orbit.value.set(Math.cos(this.turn-1.12), Math.sin(this.turn-1.12));
+    u.density.value=THREE.MathUtils.clamp(.14+radius*.00135,.18,.53);
     this.target.updateMatrix();this.points.material.uniforms.destinationMatrix.value.copy(this.target.matrix);
-    const state=transitionMotionAt(this.motion,t),u=this.points.material.uniforms;
+    const state=transitionMotionAt(this.motion,t,this.flight);
     u.objectStyle.value=THREE.MathUtils.lerp(u.sourceOpen.value,u.targetOpen.value,THREE.MathUtils.smoothstep(t,.2,.7));
     u.gather.value=state.gather;u.burst.value=state.burst;u.scan.value=state.scan;u.twinkle.value=state.twinkle;u.motionEnvelope.value=state.envelope;u.repel.value.set(...state.repel);
     this.points.material.uniforms.progress.value=t;this.points.material.uniforms.pointSize.value=Math.max(1.45,Math.min(6,radius*.034))*pixelRatio;
@@ -229,9 +254,10 @@ export class FootballTransition {
   }
   dispose(){
     for(const cache of [this.outgoing,this.incoming])cache.forEach((base,m)=>{Object.assign(m,base);if(m instanceof THREE.ShaderMaterial&&m.uniforms.opacity)m.uniforms.opacity.value=base.opacity;});
+    this.source.rotation.y=this.sourceAngle;this.source.updateMatrix();
     this.sources.forEach((o,i)=>o.visible=this.sourceVisibility[i]);this.points.removeFromParent();this.target.removeFromParent();this.target.visible=true;
   }
   get shellPresence(){const t=this.age/this.duration;return 1-THREE.MathUtils.smoothstep(this.age/this.duration,0,.13)+THREE.MathUtils.smoothstep(t,.78,1);}
   get landingMix(){return THREE.MathUtils.smoothstep(this.age/this.duration,.4,.78);}
-  get diagnostics(){return {motion:this.motion,shellPresence:this.shellPresence,landingMix:this.landingMix,targetAngle:this.target.rotation.y,progress:this.age/this.duration,particles:count,sourceCount:this.sources.length,sourceVisible:this.sources.filter(o=>o.visible).length,targetVisible:this.target.visible};}
+  get diagnostics(){return {motion:this.motion,shellPresence:this.shellPresence,landingMix:this.landingMix,sourceAngle:this.source.rotation.y,particleAngle:this.sourceAngle+this.turn,targetAngle:this.target.rotation.y,progress:this.age/this.duration,particles:count,sourceCount:this.sources.length,sourceVisible:this.sources.filter(o=>o.visible).length,targetVisible:this.target.visible};}
 }

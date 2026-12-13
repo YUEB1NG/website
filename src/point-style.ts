@@ -30,71 +30,93 @@ void main(){
 }`;
 export function dotMaterial(transition=false){
  return new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,vertexColors:true,
- uniforms:{objectStyle:{value:0},objectInk:{value:new THREE.Color(0x3159c1)},objectGlow:{value:new THREE.Color(0xdce4ff)},opacity:{value:1},pointSize:{value:1.6},day:{value:1},time:{value:0},openSurface:{value:0},progress:{value:0},motionKind:{value:2},gather:{value:1},burst:{value:0},scan:{value:-10},twinkle:{value:0},motionEnvelope:{value:0},repel:{value:new THREE.Vector3()},sourceOpen:{value:0},targetOpen:{value:0},destinationMatrix:{value:new THREE.Matrix4()}},
+ uniforms:{objectStyle:{value:0},objectInk:{value:new THREE.Color(0x3159c1)},objectGlow:{value:new THREE.Color(0xdce4ff)},opacity:{value:1},pointSize:{value:1.6},day:{value:1},time:{value:0},openSurface:{value:0},progress:{value:0},motionKind:{value:2},gather:{value:1},burst:{value:0},scan:{value:-10},twinkle:{value:0},motionEnvelope:{value:0},repel:{value:new THREE.Vector3()},sourceOpen:{value:0},targetOpen:{value:0},sourceSpin:{value:new THREE.Matrix4()},orbit:{value:new THREE.Vector2(1,0)},density:{value:1},destinationMatrix:{value:new THREE.Matrix4()}},
  vertexShader:transition ? `
  attribute vec3 destination;attribute vec3 scatter;attribute vec3 targetColor;attribute float delay;
  uniform float progress;uniform float pointSize;uniform mat4 destinationMatrix;
  uniform float motionKind;uniform float gather;uniform float burst;uniform float scan;uniform float twinkle;
  uniform float motionEnvelope;uniform vec3 repel;uniform float sourceOpen;uniform float targetOpen;
  varying vec3 vTint;varying float vLight;varying float vFacing;varying float vSeed;
- float hash(float v){return fract(sin(v*127.1+311.7)*43758.5453);}
- vec3 heading(float s){
-   float y=hash(s+1.7)*2.-1.,a=hash(s+3.3)*6.28318531;
-   return vec3(cos(a)*sqrt(max(0.,1.-y*y)),y,sin(a)*sqrt(max(0.,1.-y*y)));
- }
+ uniform mat4 sourceSpin;
+ uniform vec2 orbit;
+ uniform float density;
  void main(){
-  float p=clamp((progress-delay)/(1.-delay),0.,1.);
-  float seed=delay*17.;
-  float order=clamp(position.y*.5+.5,0.,1.)*.4+hash(seed+9.)*.28;
-  float m=smoothstep(0.,1.,clamp(smoothstep(.08,.72,p)*1.68-order,0.,1.));
-  float flight=sin(m*3.14159265);
+  vec3 source=(sourceSpin*vec4(position,1.)).xyz;
   vec3 landing=(destinationMatrix*vec4(destination,1.)).xyz;
-  vec3 pos=mix(position,landing,m);
-  // cool-particles morph: ranked stagger, short curved flights, one continuous cloud.
-  if(motionKind==2.){
-    float spin=flight*(.35+hash(seed+5.)*.9)*.55;
-    pos.xz=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*pos.xz;
-    pos+=normalize(pos+heading(seed)*.6)*flight*.14*hash(seed+2.);
+  float strand=step(scatter.z,0.);
+  float seed=abs(scatter.z);
+  float peel=.062+.118*clamp(.5+.39*position.y+.13*position.x,0.,1.)+.045*seed;
+  float sew=.447+.12*clamp(.5+.32*destination.x-.34*destination.y,0.,1.)+.018*seed;
+  float outflow=smoothstep(peel,.386+.03*seed,progress);
+  float inflow=smoothstep(sew,sew+.19,progress);
+  float open=outflow*(1.-inflow);
+  // Hide only a stable subset in flight. Otherwise 6000 points on a 90px
+  // ball collapse into thick, unbroken strokes, especially on dark screens.
+  float live=1.-smoothstep(.24,.88,open)*smoothstep(density-.04,density+.04,delay);
+  if(live<.002){
+    gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;
+    vFacing=0.; vTint=vec3(0.); vLight=0.; vSeed=0.;
+    return;
   }
-  if(motionKind==0.){
-    float stage=clamp(pos.y*.5+.5,0.,1.)*.5+hash(seed)*.28;
-    float g=smoothstep(0.,1.,clamp(gather*1.9-stage*.9,0.,1.));
-    vec3 loose=heading(seed+11.)*(.4+hash(seed)*.75);
-    float swirl=(1.-g)*(1.-g)*1.6;
-    pos=mix(loose,pos,g);
-    pos.xz=mat2(cos(swirl),-sin(swirl),sin(swirl),cos(swirl))*pos.xz;
+  // Two interrupted, tapering seam ribbons in 3D. Ball spin carries the
+  // foreground from left to right; the return leg moves behind it.
+  float v=scatter.x;
+  float taper=1.-v*v;
+  float lane=floor(seed*3.)-1.;
+  float side=1.-2.*strand;
+  float fringe=(lane*.094+scatter.y*.25)*taper;
+  float arc=1.31*v+.075*lane+.065*scatter.y;
+  float h=.13*v+taper*(1.96*v+.41*side)+fringe;
+  float r=1.37+.22*taper+fringe*.63-.23*strand;
+  // Six cuts of the same rotating surface. Preserve negative space between
+  // strands, even on a small phone: no two poses use the same projection.
+  if(motionKind==0.) { // An unzipping check seam.
+    arc+=.41*v*(1.-gather); h-=.34*v;
+  } else if(motionKind==1.) { // Opposed crescents split apart.
+    h=side*(.20+.76*taper)-.48*v*side+fringe;
+    r+=burst*(.08+.29*scatter.y);
+  } else if(motionKind==2.) { // Two loops weave through one another.
+    h=1.03*v+.61*taper*side+fringe; arc=1.84*v+.19*lane+.13*scatter.y;
+  } else if(motionKind==3.) { // A low, almost horizontal latitude scan.
+    h=.40*side-.21*v+.24*lane+.16*scatter.y+.17*taper;
+    arc+=.24*lane;
+  } else if(motionKind==4.) { // A reverse curve avoiding the moving focus.
+    h=-h+.21*side; arc+=.14*v;
+  } else { // A winding helix, with one high, sparkling thread.
+    h=1.36*v+.11*side+fringe; arc=3.75*v+.15*lane+.23*scatter.y;
+    r*=.74+.16*taper;
   }
-  if(motionKind==1.){
-    float b=clamp(burst*1.35-hash(seed+4.)*.35,0.,1.);
-    vec3 outward=normalize(pos+heading(seed)*.7);
-    float spin=b*(hash(seed+6.)-.3)*1.4;
-    pos.xz=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*pos.xz;
-    pos+=outward*b*(.12+.40*hash(seed+8.));
-  }
+  vec2 radial=mat2(orbit.x,-orbit.y,orbit.y,orbit.x) * (side*vec2(sin(arc),cos(arc)));
+  vec3 seam=vec3(r*radial.x,h,r*radial.y);
   if(motionKind==4.){
-    vec2 d=pos.xy-repel.xy;
-    float f=exp(-dot(d,d)/.34)*repel.z;
-    pos.xy+=normalize(d+.001)*f*.30*(.45+hash(seed+12.));
+    vec2 d=seam.xy-repel.xy;
+    seam.xy+=d*exp(-dot(d,d)*2.6)*repel.z*.74;
   }
-  vec3 normal=normalize(normalMatrix*normalize(mix(position,landing,m)+vec3(.00001)));
-  float open=mix(sourceOpen,targetOpen,m);
-  vFacing=mix(smoothstep(-.04,.14,normal.z),1.,max(open,flight));
+  vec3 pos=mix(mix(source,seam,outflow),landing,inflow);
+  float blend=smoothstep(.24,.61,progress);
+  vec3 normal=normalize(normalMatrix*pos+vec3(.00001));
+  float face=mix(smoothstep(-.04,.14,normal.z),1.,mix(sourceOpen,targetOpen,blend));
+  float front=smoothstep(-1.3,1.4,seam.z);
+  vFacing=mix(face,.68+.32*front,open)*live;
   vLight=max(dot(normal,normalize(vec3(-.45,.75,.5))),0.);
-  vTint=mix(color,targetColor,m);vSeed=seed;
-  float size=1.;
+  vTint=mix(color,targetColor,blend);vSeed=delay;
+  // A clean thread of pearl carries the paint; accent grains catch light
+  // as they cross the front, with no extra halo or second particle pass.
+  float thread=1.-abs(lane);
+  vTint=mix(vTint,vec3(.67,.86,1.),open*(.14+.29*thread));
+  float size=mix(1.,.86+.25*front+.15*thread,open);
   if(motionKind==3.){
-    float band=exp(-pow((pos.y-scan)/.11,2.));
+    float band=1.-smoothstep(.02,.21,abs(pos.y-scan));
     vTint=mix(vTint,vec3(.8,.94,1.),band*motionEnvelope*.8);
-    size+=band*motionEnvelope*.45;
+    size+=band*motionEnvelope*.48;
   }
   if(motionKind==5.){
-    float spark=pow(max(0.,sin(progress*6.28318531*(3.+floor(hash(seed+14.)*5.))+seed*91.)),14.);
-    size+=spark*.45*twinkle;
-    vFacing*=mix(1.,.8+spark*.9,twinkle);
-    vTint=mix(vTint,vec3(.9,.97,1.),spark*twinkle*.5);
+    float spark=pow(max(0.,sin(progress*27.+seed*91.)),14.)*twinkle;
+    size+=spark*.64;
+    vTint=mix(vTint,vec3(.9,.97,1.),spark*.8);
   }
   gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
-  gl_PointSize=pointSize*(.9+.2*fract(seed*19.))*size;
+  gl_PointSize=pointSize*(.83+.34*seed)*size;
  }` : `
  attribute float seed;uniform float pointSize;uniform float openSurface;
  varying vec3 vTint;varying float vLight;varying float vFacing;varying float vSeed;
