@@ -34,6 +34,10 @@ def measure(browser, origin):
             wabi.planet.starterStickers===6""")
         assert page.evaluate("""()=>wabi.planet.stickersLoaded===0 &&
               performance.getEntriesByType('resource').every(e=>!e.name.includes('-atlas.'))""")
+        # The cover budget belongs to the opening, before tapping Start. Once
+        # active, the orbit can rotate in new covers while full sheets settle.
+        before = page.evaluate("""()=>performance.getEntriesByType('resource').filter(
+              e=>new URL(e.name).pathname.startsWith('/music-covers/')).length""")
         page.locator('#start').click()
         page.wait_for_function("wabi.planet.stickersLoaded===170")
         snap = page.evaluate("""()=>{
@@ -52,14 +56,15 @@ def measure(browser, origin):
         earth = [r for r in rows if r[0].startswith('/planets/earth')]
         deps = [r for r in rows if r[0].startswith('/assets/')]
         assert len(earth)==4 and len(sheets)==3, (earth,sheets)
-        assert 20<=snap['slots']<=25 and snap['slots']<=len(covers)<=snap['slots']+16, snap
+        assert 20<=snap['slots']<=25 and snap['slots']<=before<=snap['slots']+16, (before,snap)
+        assert before<=len(covers)
         assert snap['paint'] and snap['ready'] and snap['rest'] and snap['tracks']>=snap['slots']
         assert snap['earth']=='earth_daymap.jpg' and snap['stickers']>=70, snap
         assert not errors and '/aurora-christmas-tree.html' not in paths, (errors,paths)
         assert len(set(paths))==len(paths), paths
         if visit=='warm':
             assert all(not r[3] for r in sheets+earth+deps), 'expected cached assets'
-        print(json.dumps(dict(visit=visit, **snap, num=len(rows), covers=len(covers),
+        print(json.dumps(dict(visit=visit, **snap, num=len(rows), covers=len(covers), covers_before_entry=before,
             bytes_before_ready=sum(r[4] for r in rows if r[2]<=snap['ready'] and r[3]),
             dependencies=sum(r[4] for r in deps if r[3]),
             sheets=sum(r[4] for r in sheets if r[3]), wire=sum(r[3] for r in rows),
