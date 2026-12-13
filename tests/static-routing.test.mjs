@@ -1,3 +1,6 @@
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -63,4 +66,35 @@ test('legacy favicon resolves and unknown page requests get the recovery documen
  assert.equal(missing.status,404);
  assert.match(await missing.text(),/data-home/);
  assert.equal((await assets.fetch(request('/.assetsignore','*/*'))).status,404);
+});
+
+test('tree revalidates by content and never mistakes a replacement of the same size for a cache hit',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'tree-cache-'));
+ t.after(()=>rm(root,{recursive:true,force:true}));
+ const file=join(root,'aurora-christmas-tree.html');
+ const directory=createAssets(root);
+ const load=(method='GET',prior)=>directory.fetch(new Request('https://example.test/aurora-christmas-tree.html',{method,headers:prior?{'if-none-match':prior}:{}}));
+ await writeFile(file,'tree-A');
+ const first=await load();
+ const tag=first.headers.get('etag');
+ assert.match(tag,/^"[0-9a-f]{64}"$/);
+ assert.equal(first.status,200);
+ assert.equal(await first.text(),'tree-A');
+ assert.equal(first.headers.get('cache-control'),'no-cache');
+ const head=await load('HEAD');
+ assert.equal(head.status,200);
+ assert.equal(head.headers.get('etag'),tag);
+ assert.equal(head.body,null);
+ for(const method of ['GET','HEAD'])for(const prior of [tag,'W/'+tag,'"older", W/'+tag,'*']){
+  const cached=await load(method,prior);
+  assert.equal(cached.status,304);
+  assert.equal(cached.body,null);
+  assert.equal(cached.headers.get('etag'),tag);
+  assert.equal(cached.headers.get('cache-control'),'no-cache');
+ }
+ await writeFile(file,'tree-B');
+ const replaced=await load('GET',tag);
+ assert.equal(replaced.status,200);
+ assert.notEqual(replaced.headers.get('etag'),tag);
+ assert.equal(await replaced.text(),'tree-B');
 });

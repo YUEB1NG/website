@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {readFile,stat} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 
@@ -25,7 +26,18 @@ export function createAssets(directory){
   if(target!==root&&!target.startsWith(root+sep))return errorPage(request,404);
   try{
    if(!(await stat(target)).isFile())return errorPage(request,404);
-   let bytes=request.method==='HEAD'?null:await readFile(target);
+   // This opt-in document embeds its renderer. Revalidate every visit,
+   // but avoid transferring it again if and only if the bytes still match.
+   const tree=name==='/aurora-christmas-tree.html' && ['GET','HEAD'].includes(request.method);
+   let bytes=request.method==='HEAD'&&!tree?null:await readFile(target);
+   if(tree){
+    const tag='"'+createHash('sha256').update(bytes).digest('hex')+'"';
+    const prior=request.headers.get('if-none-match')||'';
+    const unchanged=prior.trim()==='*'||prior.split(',').some(item=>item.trim().replace(/^W\//,'')===tag);
+    return new Response(unchanged||request.method==='HEAD'?null:bytes,{
+     status:unchanged?304:200,headers:{...headers(name),ETag:tag}
+    });
+   }
    if(bytes&&name==='/index.html'){
     // This mainland deployment must display its verified ICP registration.
     const footer='<a id="registration" class="registration" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" inert>辽ICP备2026025063号-1</a>';
