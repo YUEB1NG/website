@@ -4619,9 +4619,9 @@ const treeGesture = (() => {
 
   let tree, pending, latin = false, arc;
   const doubleMs = 350;
-  const baseline = .35; // Signature centre measured down from the crown of the glass.
+  const baseline = .35; // Latin centre, measured from the crown of the glass.
 
-  // Both signatures share the same nib, speckle density and colour. They
+  // Both signatures share a pressure-sensitive nib and a warm palette. They
   // are only sampled after a deliberate hold or a change of signature.
   function sign(preview = false, previous) {
     if (!signature || previous) {
@@ -4650,60 +4650,71 @@ const treeGesture = (() => {
         [75,47, 83,40, 102,9, 94,11, 90,12, 87,25, 85,31,
           98,22, 110,24, 96,36],
         [88,38, 93,41, 78,73, 88,62, 91,59, 94,55, 99,52],
-        // 并. Two quick pen lifts, crossing strokes and a lifted finish.
+        // 并. Two quick pen lifts, crossing strokes and an open exit flourish.
         [106,15, 109,15, 112,23, 113,23],
         [137,7, 136,14, 128,23, 118,28],
         [100,32, 105,36, 130,21, 142,26],
         [100,48, 104,52, 139,34, 153,40],
         [115,33, 116,47, 110,66, 96,72, 92,75, 98,67, 102,65],
-        [133,28, 133,31, 128,60, 130,70, 132,83, 149,61, 159,56]
+        [133,28, 133,31, 128,60, 130,70, 132,83, 149,61, 159,56,
+          177,44, 175,59, 155,66, 131,76, 92,78, 80,86]
       ];
       const latinStrokes = [
-        [0,13, 9,-1, 12,21, 18,27],
-        [35,5, 28,16, 15,27, 15,51],
-        [45,8, 41,19, 34,55, 49,49, 60,44, 69,19, 70,7, 68,19, 61,52, 68,46],
-        [112,12, 119,-2, 84,6, 87,20, 88,27, 106,25, 102,24, 95,23, 80,31, 81,43, 82,57, 103,48, 111,39],
-        [127,10, 126,21, 124,36, 122,49],
-        [120,15, 130,-1, 173,7, 128,27, 154,16, 157,49, 126,48],
-        [164,19, 169,18, 174,14, 180,7, 177,23, 172,42, 173,48],
-        [162,49, 168,48, 180,47, 186,47],
-        [195,49, 201,40, 199,19, 206,7, 212,21, 218,41, 224,49, 225,32, 230,11, 237,5],
-        [274,17, 284,-3, 251,4, 244,34, 237,60, 264,51, 273,31],
-        [258,32, 265,31, 277,28, 280,29]
+        // Y. Turn the descending hairline back into U at the y=46 join.
+        [-5,26, -13,16, 7,-2, 9,11, 11,26, 12,37, 21,29],
+        [39,6, 27,21, 13,52, 4,64, -4,74, -10,68, -4,61, 4,53, 22,52, 32,46],
+        // U / E
+        [32,46, 41,38, 54,4, 49,9, 44,15, 32,55, 45,52, 55,49, 69,14, 75,8,
+          70,23, 52,65, 73,46],
+        [107,18, 123,-1, 85,4, 84,21, 83,32, 105,25, 99,24,
+          90,22, 68,40, 77,50, 83,57, 101,52, 112,43],
+        // B. A large upper bowl and a fine strand into the foot.
+        [112,43, 119,34, 131,7, 126,9, 122,11, 117,37, 111,53],
+        [111,23, 105,8, 165,-2, 143,18, 138,24, 119,30, 122,27,
+          127,22, 161,26, 140,44, 130,53, 112,54, 118,45],
+        // 1. Short flag and flat foot, counter-rotated against the arc.
+        [155,22, 154,31, 168,10, 170,3, 169,13, 166,40, 166,49],
+        [155,51, 162,50, 170,48, 177,47],
+        // N / G. The open oval picks up the sweep of Christmas's C.
+        [182,46, 191,36, 203,5, 197,7, 191,10, 185,42, 181,52],
+        [199,9, 202,24, 205,50, 211,51, 212,36, 231,-1, 235,10],
+        [264,21, 275,8, 269,2, 256,6, 236,11, 220,36, 225,48,
+          230,63, 255,50, 260,33, 256,39, 249,53, 257,50, 263,48, 270,39, 271,35],
+        [245,36, 251,33, 262,30, 272,31]
       ];
       const vertices = [];
       let seed = 431;
       const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       for (const stroke of latin ? latinStrokes : strokes) {
-        let x = stroke[0], y = stroke[1], gap = .3;
+        let x = stroke[0], y = stroke[1], gap = latin ? .24 + .48 * random() : .3;
         for (let i = 2; i < stroke.length; i += 6) {
           const [x0,y0,x1,y1,x2,y2,x3,y3] = stroke.slice(i-2,i+6);
           for (let j = 1; j <= 20; j++) {
             const t = j / 20, s = 1 - t;
             const u = s*s*s*x0+3*s*s*t*x1+3*s*t*t*x2+t*t*t*x3;
             const v = s*s*s*y0+3*s*s*t*y1+3*s*t*t*y2+t*t*t*y3;
-            const dx = u - x, dy = v - y, length = Math.hypot(dx,dy);
+            const dy = v - y, dx = u - x - (latin ? .22*dy : 0), length = Math.hypot(dx,dy);
             while (length && gap <= length) {
               const pressure = Math.max(0, dy / length);
               const spread = (random() - .5) * (.53 + 1.42 * pressure);
-              const px = x + (dx*gap - dy*spread) / length;
+              const px = x + (latin ? .22*(52-y) : 0) + (dx*gap - dy*spread) / length;
               const py = y + (dy*gap + dx*spread) / length;
-              vertices.push([px + (latin ? .194*(28-py) : .26*(46-py)), py]);
-              gap += (latin ? 1.27 : 1) * (1.39 + .89 * random()) / (1 + .19 * pressure);
+              vertices.push([latin ? px : px+.26*(46-py), py]);
+              gap += (latin ? 1.72 + 1.08 * random() : 1.39 + .89 * random()) / (1 + .19 * pressure);
             }
             gap -= length;
             x = u; y = v;
           }
         }
       }
-      // The same 16% loose dust, temperature and soft ivory highlights as
+      // Keep the same 16% loose dust and soft ivory highlights as
       // the English lettering. These are its gold/ivory tints after the
       // scene's ACES output pass; Canvas paints directly into sRGB.
-      const palette = ['#d4c4ad','#d8cbb6','#d9d2c5','#dcd6c9','#dedad2'];
-      // A short, shallow arc for 悦饼. For YUEB1NG use the same
-      // angular span as Merry Christmas, on a smaller arc inside the glass.
-      arc = latin ? {radius:.701, span:1.49, height:.182, cx:139, cy:28, width:278, size:45}
-        : {radius:2.18, span:.4, height:.378, cx:81, cy:42, width:159, size:68};
+      // The inner signature is intentionally a little fainter (.935 alpha).
+      const palette = ['#d4c5b0','#d8ccb9','#d9d2c6','#dcd6cb','#dedad3'];
+      // Like the original Merry Christmas script, wrap the Latin grains
+      // around the tangent. The other signature keeps its original flat pen path.
+      arc = {radius:.68, span:1.57, height:.252, cx:134, cy:35, width:287, size:65};
       grains = [];
       for (let i = 0; i < Math.floor(vertices.length * 1.16); i++) {
         const dust = i >= vertices.length;
@@ -4713,8 +4724,8 @@ const treeGesture = (() => {
         const angle = (u - arc.cx) / arc.width * arc.span;
         const distance = arc.radius + (arc.cy - v) / arc.size * arc.height;
         grains.push({
-          x: 1 + Math.sin(angle)*distance,
-          y: baseline + arc.radius - Math.cos(angle)*distance,
+          x: latin ? 1 + Math.sin(angle)*distance : .54 + .92*u/168,
+          y: latin ? baseline + arc.radius - Math.cos(angle)*distance : .26 + .5*v/90,
           phase: random() * 6.283, delay: 235 * index/vertices.length + 85 * random(),
           width: .5*(1.15+1.02*strength), drift: dust ? .021 : .0016,
           warmth, strength, rare,
@@ -4751,13 +4762,15 @@ const treeGesture = (() => {
 
   function overName(x, y) {
     if (!signature?.id) return false;
-    // Invert the same radial projection. Include spaces between strokes
+    // Invert each signature’s projection. Include spaces between strokes
     // (small touch tolerance), but never take over the entire glass.
     const dx = (x - root.clientWidth/2) / radius;
-    const dy = baseline + arc.radius - (y - root.clientHeight + radius) / radius;
-    const pad = Math.min(.06, (latin ? 12 : 8) / radius);
+    const v = (y - root.clientHeight + radius) / radius;
+    if (!latin) return Math.abs(dx) <= .49 && v >= .25 && v <= .78;
+    const dy = baseline + arc.radius - v;
+    const pad = Math.min(.06, 10 / radius);
     return Math.abs(Math.atan2(dx, dy)) <= arc.span/2 + pad/arc.radius
-      && Math.abs(Math.hypot(dx,dy) - arc.radius) <= arc.height/2 + (latin ? pad : .035);
+      && Math.abs(Math.hypot(dx,dy) - arc.radius) <= arc.height/2 + pad;
   }
 
   function changeName() {
@@ -4797,11 +4810,11 @@ const treeGesture = (() => {
         + dot.drift * Math.cos(clock * .53 + phase);
       const shimmer = (.5 + .5 * Math.sin(clock*(1.12+dot.strength) + 4*phase)) ** 6;
       const glimmer = .58 + .26*dot.warmth + .16*shimmer;
-      pen.globalAlpha = (switching ? 1 : Math.min(1, 5*p)) * Math.min(1,.32+.85*glimmer) * (dot.drift > .01 ? .54 : 1);
+      pen.globalAlpha = .935 * (switching ? 1 : Math.min(1, 5*p)) * Math.min(1,.32+.85*glimmer) * (dot.drift > .01 ? .54 : 1);
       pen.fillStyle = dot.color;
       const light = dot.rare && dot.strength > .74;
       if (light) {
-        pen.shadowColor = 'rgba(255,232,199,.91)';
+        pen.shadowColor = 'rgba(255,236,210,.83)';
         pen.shadowBlur = signature.height * .033;
       }
       pen.beginPath();
