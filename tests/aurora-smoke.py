@@ -128,10 +128,17 @@ def exercise(browser, options):
     tap(cx, h-r-15)  # arc above the glass
     tap(int(cx+.85*r), int(h-.85*r))  # outside the circle, inside its bounding rectangle
     tap(round(w*.08), round(h*.1))
-    tap(cx, round(.36*h))
+    if not live:
+        # A settled background makes the later palette change unambiguous.
+        p.wait_for_timeout(400)
+        untinted = shot('original')
+    tap(cx, round(.41*h))
     p.keyboard.press('Escape')
     p.wait_for_timeout(350)
     assert p.locator('#aurora-dialog[open]').count() and not f.is_detached()
+    if not live:
+        p.wait_for_timeout(750)
+        assert shot('tinted') != untinted, 'single tree tap did not recolor a settled scene'
     # A deliberate swipe must neither add the mark nor close the tree.
     gesture(cx, cy, round(w*.22), hold=610)
     assert not f.is_detached() and not f.locator('#aurora-signature, #aurora-dome canvas').count()
@@ -169,7 +176,25 @@ def exercise(browser, options):
     if live:
         p.wait_for_timeout(15000)
         shot('final')
-    tap(cx, cy)
+    # The name sits near the upper rim. Only the surrounding glass exits.
+    sign_y = h - round(.643 * r)
+    tap(cx, sign_y)
+    p.wait_for_timeout(420)
+    assert not f.is_detached()
+    sig = f.locator('#aurora-signature')
+    assert sig.get_attribute('aria-label') == '悦饼'
+    f.evaluate("""()=>{window.touchTimes=[];
+      addEventListener('pointerdown',e=>touchTimes.push(e.timeStamp),true)}""")
+    tap(cx, sign_y)
+    tap(cx, sign_y)
+    print('Double tap separation, ms:', f.evaluate('touchTimes[1]-touchTimes[0]'), flush=True)
+    f.wait_for_selector('#aurora-signature[aria-label="YUEB1NG"]', timeout=3500)
+    p.wait_for_timeout(1100)
+    shot('latin')
+    assert set(f.locator('#aurora-dome').get_attribute('aria-keyshortcuts').split()) >= {'C', 'R', 'N'}
+    p.keyboard.press('n')
+    f.wait_for_selector('#aurora-signature[aria-label="悦饼"]', timeout=3500)
+    tap(cx, h-round(r*.16))
     returned(False)
     shot('returned')
     p.keyboard.press('Enter')
@@ -177,8 +202,24 @@ def exercise(browser, options):
     assert not f.locator('#aurora-signature, #aurora-dome canvas').count()
     f.wait_for_function("document.activeElement.id==='aurora-dome'")
     assert f.locator('#aurora-dome').evaluate(dome_ring) == 'dotted', 'missing keyboard focus'
+    if not live:
+        # The ring is already visible; only the tree should change now.
+        p.wait_for_timeout(450)
+        base = shot('keyboard')
+        p.keyboard.press('c')
+        p.wait_for_timeout(450)
+        tint = shot('keyboard-tint')
+        assert base != tint, 'C did not change the tree'
+        p.keyboard.press('r')
+        p.wait_for_timeout(620)
+        assert shot('keyboard-replay') != tint, 'R did not restart the tree'
     p.keyboard.press('Space')
     returned(True)
+    hit('#tree-toggle')
+    ready()
+    p.go_back()
+    p.wait_for_function("!document.querySelector('#aurora-dialog').open && !document.querySelector('#aurora-frame')")
+    assert p.evaluate('[wabi.planet.name,wabi.theme,wabi.orbit]') == original
     assert not errors and not media, (errors, media)
     print('PASS', prefix, flush=True)
     p.close()
