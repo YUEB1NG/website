@@ -482,7 +482,7 @@ export class Planets {
     const count=this.orbitSprites.length,blend=smooth(orbitMix);
     this.orbitSprites.forEach((sprite,i)=>{const p=particles[i],slot=portraitOrbit(i/count*Math.PI*2+this.orbitAngle);const orbital=this.orbitalPosition.set(slot.x*orbitWidth/2.15,slot.y*.94,slot.z).add(this.group.position);const natural=this.naturalPosition.set(((p?.x??x)-w/2)/radius,(h/2-(p?.y??y))/radius,-2);
       // One persistent sprite on one continuous path, without fading to a duplicate.
-      sprite.position.copy(natural.lerp(orbital,blend));sprite.visible=i<count&&mix>.001&&((!!p?.visible&&!reduced)||orbitMix>.005);sprite.material.opacity=coverOpacity[i]??1;sprite.userData.pop=Math.max(0,(sprite.userData.pop??0)-dt*1.8);const pop=1+Math.sin((sprite.userData.pop??0)*Math.PI)*.3;const size=THREE.MathUtils.lerp((p?.visible?p.size:0)/radius,slot.size*coverScale,blend);sprite.scale.setScalar(Math.max(.001,size)*pop);
+      sprite.position.copy(natural.lerp(orbital,blend));sprite.visible=i<count&&mix>.001&&((!!p?.visible&&!reduced)||orbitMix>.005);sprite.material.opacity=(coverOpacity[i]??1)*THREE.MathUtils.lerp(p?.visible?p.opacity:0,1,blend);sprite.userData.pop=Math.max(0,(sprite.userData.pop??0)-dt*1.8);const pop=1+Math.sin((sprite.userData.pop??0)*Math.PI)*.3;const size=THREE.MathUtils.lerp((p?.visible?p.size:0)/radius,slot.size*coverScale,blend);sprite.scale.setScalar(Math.max(.001,size)*pop);
     });
     for(const b of [...this.bursts]){
       b.age+=dt;if(b.age<0)continue;if(b.age>b.life){this.removeBurst(b);continue;}

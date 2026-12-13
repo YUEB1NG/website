@@ -1,0 +1,60 @@
+// Positions are CSS pixels. Keep natural flight separate from orbital depth.
+export type CoverFrame={
+  x:number; y:number; size:number; visible:boolean; opacity:number;
+  offsetX:number; brake:number;
+};
+
+export function freshCover():CoverFrame{
+  return {x:0,y:0,size:0,visible:false,opacity:0,offsetX:0,brake:0};
+}
+
+export function coverDiameter(w:number,h:number,sample:number){
+  // Distinct profiles without pinheads on phones or oversized desktop portraits.
+  const ceiling=Math.max(24,Math.min(36,h*.048,Math.max(26,w*.076)));
+  return ceiling*(.78+.22*sample);
+}
+
+export function coverEnvelope(f:CoverFrame,diameter:number,progress:number,clearance:number){
+  // Bring details in with opacity, not by growing a dot into an album cover.
+  const k=Math.max(0,Math.min(1,progress/.16,(1-progress)/.18,clearance));
+  f.opacity=k*k*(3-2*k);
+  f.size=diameter*(.93+.07*f.opacity);
+  f.visible=f.opacity>.04;
+}
+
+// Ease the contact impulse and let it outlive the collision. Never feed the
+// corrected position back into the flight path or the 3D orbit coordinates.
+export function easeCoverContacts(frames:CoverFrame[],dt:number){
+  const release=Math.exp(-dt*4), response=-Math.expm1(-dt*23);
+  for(const f of frames){
+    if(!f.visible){f.offsetX=f.brake=0;continue;}
+    f.offsetX*=release; f.brake*=release;
+  }
+  for(let i=0;i<frames.length;i++){
+    const a=frames[i];if(!a.visible)continue;
+    for(let j=0;j<i;j++){
+      const b=frames[j];if(!b.visible)continue;
+      const dx=(a.x+a.offsetX)-(b.x+b.offsetX),dy=a.y-b.y;
+      const diameter=(a.size+b.size)*.5;
+      const across=diameter*1.17, ahead=diameter*1.6;
+      if(Math.abs(dx)>=across||Math.abs(dy)>=ahead)continue;
+      // The flight is upward: yield sideways before a faster cover catches
+      // up. Unlike an instantaneous radial push, this cannot swap vertical
+      // direction when one cover passes directly through the other's lane.
+      const overlap=across*Math.sqrt(1-dy*dy/(ahead*ahead))-Math.abs(dx);
+      if(overlap<=0)continue;
+      const strength=response*Math.min(a.opacity,b.opacity);
+      const step=Math.min(108*dt,.5*overlap*strength)*(dx<0?-1:1);
+      a.offsetX+=step;b.offsetX-=step;
+      const weight=strength*Math.min(1,4*overlap/diameter);
+      a.brake+=(.32-a.brake)*weight;
+      b.brake+=(.32-b.brake)*weight;
+    }
+  }
+  for(const f of frames){
+    if(!f.visible)continue;
+    const max=f.size*.56;
+    f.offsetX=Math.min(max,Math.max(-max,f.offsetX));
+    f.x+=f.offsetX;
+  }
+}

@@ -1,3 +1,4 @@
+import { coverDiameter, coverEnvelope, easeCoverContacts, freshCover, type CoverFrame } from './cover-motion';
 import { prismFragment } from './prism';
 import { planetY, worldRadius } from './scene-layout';
 import { floatingCoversReady, onFloatingCovers, refreshCoverSlot } from './assets';
@@ -12,7 +13,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y);vec2 q=p/pix
 
 type Particle = { image: HTMLImageElement; bearing:number; diameter:number; phase:number; progress:number; delay:number; speed:number; x:number; y:number; endX:number; endY:number };
 export interface Frame { x:number; y:number; radius:number; active:boolean; time:number; dt:number; reduced:boolean; tiltX:number; tiltY:number; day:boolean; planetMix:number; orbit:boolean; threeParticles:boolean }
-export type ParticleFrame={x:number;y:number;size:number;visible:boolean};
+export type ParticleFrame=CoverFrame;
 
 export class Scene {
   private gl: WebGLRenderingContext | null;
@@ -43,7 +44,7 @@ export class Scene {
     this.ready=floatingCoversReady.then(({images})=>{
       images.forEach((image,index)=>{
         this.particles.push({image,bearing:(index*.61803398875+.29)%1,diameter:0,phase:0,progress:0,delay:index*200,speed:.000252*(.5+Math.random()*1.3),x:0,y:0,endX:0,endY:0});
-        this.particleFrames.push({x:0,y:0,size:0,visible:false});
+        this.particleFrames.push(freshCover());
         this.reset(this.particles[this.particles.length-1]);
       });
     }).catch(()=>{});
@@ -114,7 +115,7 @@ export class Scene {
     const angle=lane*1.60+(Math.random()-.5)*.13;
     const spread=Math.min(cx*.92,Math.max(cx*.73,radius*1.7));
     p.phase=Math.random()*Math.PI*2;
-    p.diameter=Math.min(42,this.height*.047,Math.max(28,this.width*.075))*(.55+Math.random()*.45);
+    p.diameter=coverDiameter(this.width,this.height,Math.random());
     p.x=cx+Math.sin(angle)*radius*.97;
     p.y=cy-Math.cos(angle)*radius*.94;
     p.endX=cx+spread*lane;p.endY=-p.diameter*.58;p.progress=0;
@@ -139,34 +140,22 @@ export class Scene {
       if(!frame.reduced){
         // Keep a distinct exit path ready for every record, even after a long hold.
         if(this.orbitMix>.94)p.progress+=(.23+p.bearing*.54-p.progress)*(1-Math.exp(-frame.dt*2));
-        else if(this.orbitMix<.001)p.progress+=p.speed*frame.dt*1000;
+        else if(this.orbitMix<.001)p.progress+=p.speed*frame.dt*1000*(1-this.particleFrames[i].brake);
       }
       if(p.progress>=1&&this.orbitMix<.001){if(frame.active){this.reset(p);refreshCoverSlot(i);}else continue;}
       const t=Math.min(1,p.progress);
-      const scale=Math.min(1,t/.26,Math.max(0,1-t)/.24);
-      const size=p.diameter*scale*scale*(3-2*scale);
       const pos=this.particleFrames[i];
       pos.x=p.x+(p.endX-p.x)*t+Math.sin(p.phase+t*4.2)*9+frame.tiltX*14;
       pos.y=p.y+(p.endY-p.y)*t+Math.min(frame.tiltY*14,0);
       const back=Math.hypot(pos.x-this.width*.1-12,pos.y-this.height*.1-12);
       const free=Math.max(0,Math.min(1,(back-22)/24));
-      pos.size=size*free*free*(3-2*free);pos.visible=pos.size>.35;
+      coverEnvelope(pos,p.diameter,t,free);
     }}
     const frames=this.particleFrames;
-    for(let i=0;i<frames.length;i++){
-      const a=frames[i];if(!a.visible)continue;
-      for(let j=0;j<i;j++){
-        const b=frames[j];if(!b.visible)continue;
-        const dx=a.x-b.x,dy=a.y-b.y,range=(a.size+b.size)*.57;
-        const distance2=dx*dx+dy*dy;
-        if(distance2>=range*range)continue;
-        const shift=.49*(range/Math.sqrt(distance2+.2)-1);
-        a.x+=shift*dx;a.y+=shift*dy;b.x-=shift*dx;b.y-=shift*dy;
-      }
-    }
+    easeCoverContacts(frames,frame.reduced?0:frame.dt);
     if(!frame.threeParticles)for(const [i,p] of this.particles.entries()){
       const f=frames[i];
-      if(f.visible&&p.image.complete&&p.image.naturalWidth)ctx.drawImage(p.image,f.x-f.size/2,f.y-f.size/2,f.size,f.size);
+      if(f.visible&&p.image.complete&&p.image.naturalWidth){ctx.globalAlpha=f.opacity;ctx.drawImage(p.image,f.x-f.size/2,f.y-f.size/2,f.size,f.size);}
     }
     if(!frame.threeParticles)ctx.restore();
 
