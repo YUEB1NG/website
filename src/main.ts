@@ -294,7 +294,7 @@ new ResizeObserver(()=>{if(app.clientWidth!==width||app.clientHeight!==height)re
 media.addEventListener('change',()=>{reduced=media.matches;if(reduced){blueprint.finish();if(!toTree)setActive(active);}});
 
 // Keep the two renderers off the GPU while the tree is on screen.
-let sceneFrame=0;
+let sceneFrame=0,dusk=0;
 const aurora=bindAurora(restoring=>(active||restoring)&&!dragging&&!blueprint.active,open=>{
   clearHold();cancelTap();lastTapAt=0;
   // Browser Forward can revisit the tree after Escape returned to rest.
@@ -364,7 +364,12 @@ function tick(now:number){
     planets.select(incoming);
     if(queuedEntry&&planets.canSelect(incoming))setActive(true);
   }
-  scene.render({x,y,radius,active:homeVisible()&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day,planetMix,orbit:orbit&&homeVisible(),threeParticles:planets.available});
+  // In daylight, descend through the existing star shader into the
+  // same black night as the child. A quick reversal retraces this curve.
+  // Night visitors stay at zero throughout, including while waiting.
+  dusk=reduced||docked?(toTree?1:0):clamp(dusk+(toTree?dt:-dt)/.32,0,1);
+  const daylight=day?1-dusk*dusk*(3-2*dusk):0;
+  scene.render({x,y,radius,active:homeVisible()&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day:daylight,planetMix,orbit:orbit&&homeVisible(),threeParticles:planets.available});
   planets.render(x,y,radius,planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames);
   if(lastObjectName!==planets.objectName)syncObject();
   if(docked){sceneFrame=0;aurora.dock();}

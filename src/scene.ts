@@ -12,7 +12,7 @@ float hash12(vec2 p){vec3 p3=fract(vec3(p.x,p.y,p.x)*.1031);p3+=dot(p3,vec3(p3.y
 void main(){vec2 p=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y);vec2 q=p/pixelRatio;float d=pow(hash12(q),3.);float mult=.55+.45*(sin(.22*time+q.x+q.y)+1.)*.5;d=smoothstep(.99,1.,d)*mult;vec4 image=texture2D(layer,p/resolution);gl_FragColor=vec4(mix(mix(vec3(d),vec3(.957,.965,.98)-vec3(d*.12),day),image.rgb,image.a),1.);}`;
 
 type Particle = CoverPath & {image:HTMLImageElement; phase:number; progress:number; delay:number; speed:number};
-export interface Frame { x:number; y:number; radius:number; active:boolean; time:number; dt:number; reduced:boolean; tiltX:number; tiltY:number; day:boolean; planetMix:number; orbit:boolean; threeParticles:boolean }
+export interface Frame { x:number; y:number; radius:number; active:boolean; time:number; dt:number; reduced:boolean; tiltX:number; tiltY:number; day:number; planetMix:number; orbit:boolean; threeParticles:boolean }
 export type ParticleFrame=CoverFrame;
 
 export class Scene {
@@ -167,7 +167,7 @@ export class Scene {
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,this.emptyPixel);
       this.uploadedParticleLayer=false;
     }
-    gl.uniform1f(this.uniform(base,'day'),frame.day?1:0);
+    gl.uniform1f(this.uniform(base,'day'),frame.day);
     gl.uniform2f(this.uniform(base,'resolution'),w,h);
     gl.uniform1f(this.uniform(base,'pixelRatio'),this.ratio);
     gl.uniform1f(this.uniform(base,'time'),frame.reduced?0:frame.time);
@@ -179,7 +179,7 @@ export class Scene {
     gl.uniform2f(this.uniform(prism,'u_resolution'),w,h);
     gl.uniform2f(this.uniform(prism,'u_center'),frame.x*this.ratio,frame.y*this.ratio);
     gl.uniform1f(this.uniform(prism,'u_radius'),frame.radius*this.ratio);
-    gl.uniform3f(this.uniform(prism,'u_bgColor'),frame.day?.957:0,frame.day?.965:0,frame.day?.98:0);
+    gl.uniform3f(this.uniform(prism,'u_bgColor'),frame.day*.957,frame.day*.965,frame.day*.98);
     gl.drawArrays(gl.TRIANGLES,0,6);
   }
   // WebGL1 fallback only: no full-size Canvas2D buffer/upload while
