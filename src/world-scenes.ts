@@ -214,11 +214,14 @@ function atmosphere(id:number,rand:()=>number){
       }
     }else if(id===9){
       b.location(lo,la,1.026,.5,k);
+      // A taper of rising sparks, rather than a chain of identical capsules.
+      const direction=i%2?-1:1;
       for(let j=0;j<5;j++){
-        const s=.049+rand()*.024;
-        b.add('puff',j%2?0xffb72d:0xffda62,j*.04-.095,0,.04*rand(),s,s*1.33,s*.77,.3);
+        const u=j/4,s=(.048+rand()*.015)*(1-.81*u);
+        const arc=direction*(.148*u-.065+.023*Math.sin(4*u));
+        b.add('puff',j===0?0xff9d23:j<3?0xffc243:0xffe986,arc,.091*u*u,.04*rand(),s*1.24,s*.75,s*.77,direction*(.11+u));
       }
-      b.add('puff',0xffe988,.04,.14,.018,.023,.032,.02);
+      b.add('puff',0xffec9a,.058*direction,.14,.018,.007,.012,.007);
     }else{
       const radius=1.058+.045*rand(),lean=rand()*.24-.12;
       const stretch=id===4||id===7?1.25:1;
