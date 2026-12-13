@@ -57,16 +57,25 @@ def exercise(browser, fallback):
         diff = ImageChops.difference(a, b).crop((0, y0, 390, y1))
         return max(high for _, high in diff.getextrema())
 
+    assert page.evaluate('TREE_PALETTES.length === 6 && FIR_PALETTE === 1')
+    # Compare local points at one height: the front must ripple between
+    # branches, without ever escaping the bounded dye buffer.
+    assert page.evaluate("""() => {
+        const bands = Array.from({length: 100}, (_, i) => dyeBand(i*.025-1.25,.3,.5,.4));
+        return Math.max(...bands)-Math.min(...bands)>=5 &&
+          dyeBand(0,0,0,0) === 0 && dyeBand(0,0,1,1) === dyeRows.length-1;
+    }""")
     silver = shot(0)
     page.keyboard.press('c')
     midway = shot(370)
-    pink = shot(370)
+    fir = shot(370)
     # A real top-to-bottom change, not an all-over tint or static image.
-    # Bloom from the crown can reach other pixels by a few 8-bit levels.
+    # Keep clear of the folded front (up to 6 bands either side, plus
+    # perspective). The crown and skirt must remain fully separated.
     assert peak(midway, silver, 130, 265) > 12
-    assert peak(midway, pink, 130, 265) <= 4
-    assert peak(midway, silver, 430, 560) <= 4
-    assert peak(midway, pink, 430, 560) > 12
+    assert peak(midway, fir, 130, 265) <= 4
+    assert peak(midway, silver, 472, 560) <= 4
+    assert peak(midway, fir, 472, 560) > 12
     assert peak(midway, silver, 0, 85) <= 6
     assert peak(midway, silver, 610, 844) <= 4
 
@@ -76,7 +85,7 @@ def exercise(browser, fallback):
     page.keyboard.press('c')
     page.evaluate('step(75)')
     assert page.evaluate('[0,15,37].map(i => Math.floor(dyeRows[i]))') == [3, 2, 1]
-    for _ in range(4):
+    for _ in range(3):
         page.keyboard.press('c')
     assert peak(shot(750), silver, 0, 844) == 0
     page.emulate_media(reduced_motion='reduce')
