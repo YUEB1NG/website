@@ -1,7 +1,7 @@
 """Offline GL/Canvas snowfall regression on real hand lettering.
 
 Requires Playwright. Set BROWSER_EXECUTABLE_PATH to a local Chromium.
-The clock advances in 30 Hz physics steps; the renderer samples key frames.
+The clock advances at 30 Hz, then as low as 5 Hz during an inscription change.
 """
 import os
 from pathlib import Path
@@ -28,10 +28,10 @@ def exercise(browser, cpu):
       performance.now=()=>now;
       requestAnimationFrame=fn=>{callbacks.set(++id,fn);return id};
       cancelAnimationFrame=i=>callbacks.delete(i);
-      window.step=ms=>{
+      window.step=(ms,period=1000/30)=>{
         const t=now+ms, cpu=document.body.classList.contains('compatible-tree');
-        while(t-now>1000/30) {
-          now+=1000/30;
+        while(t-now>period) {
+          now+=period;
           treeSnow.tick(treeClock.now(),390,844,false,cpu);
         }
         now=t;
@@ -51,8 +51,16 @@ def exercise(browser, cpu):
       step(0);
     }""")
 
-    def sample(ms):
-        stats = p.evaluate('ms=>step(ms)', ms)
+    def mean_frost_y():
+        return p.evaluate("""()=>{
+          const {buffer,count,stats:{falling}}=treeSnow;
+          let sum=0;
+          for(let i=falling; i<count; i++) sum+=buffer[3*i+1]*innerHeight;
+          return sum/(count-falling);
+        }""")
+
+    def sample(ms, period=1000 / 30):
+        stats = p.evaluate('([ms,period])=>step(ms,period)', [ms, period])
         assert p.evaluate("document.body.classList.contains('compatible-tree')") == cpu
         assert not errors, errors
         return stats
@@ -67,11 +75,17 @@ def exercise(browser, cpu):
     full = sample(19500)
     assert first['settled'] < full['settled'] <= 96
     for next_name in ('yueb1ng', '悦饼'):
+        source_y = mean_frost_y()
         p.keyboard.press("n")
-        tossed = sample(190)
+        # A short, readable lift even in a single dropped-frame interval,
+        # then a real fall. Existing ice must not stick to the new name.
+        tossed = sample(75, period=200)
+        assert 1.5 < source_y - mean_frost_y() < 4
         assert p.locator('#aurora-signature').get_attribute('aria-label') == next_name
         assert tossed['settled'] == 0 and tossed['shed'] == full['settled']
-        assert sample(1500)['shed'] == 0
+        assert sample(330, period=200)['shed'] == full['settled']
+        assert mean_frost_y() > source_y + 4
+        assert sample(1100, period=200)['shed'] == 0
         full = sample(20000)
         assert 0 < full['settled'] <= 96 and full['falling'] <= 316
     p.keyboard.press('s')
