@@ -5020,6 +5020,55 @@ function treeArcLayout(w, h, aspect = 5.92) {
   return {radius, gap, width, height, top, treeBase};
 }
 
+// Only the tree moves. Keep the prism, lettering and sky in screen space.
+const TREE_DROP = 29;
+// Linear-light shadow and tip tints. A null pair uses the original pigments.
+const TREE_PALETTES = [
+  null,
+  [[2.15, .44, .95], [1.94, .61, 1.04]],
+  [[1.00, .56, 2.47], [1.31, .68, 2.28]],
+  [[.86, .52, 2.75], [2.37, .51, .91]]
+];
+
+// Both renderers use the same silhouette, colour order and independent replay
+// clock. The opening camera and the world timeline never seek on double tap.
+function treeActions(motion, refresh) {
+  let replayAt = null;
+  let cx, tip, root, ink, visible = false;
+  let palette = 0;
+  return {
+    get palette() { return palette; },
+    get replaying() { return replayAt !== null; },
+    time(sceneTime, now, start, end) {
+      if (replayAt === null) return sceneTime;
+      const elapsed = start + Math.max(0, now - replayAt) / 1000;
+      if (!motion.matches || elapsed < end) return elapsed;
+      replayAt = null;
+      return sceneTime;
+    },
+    bounds(x, top, base, limit, active) {
+      cx = x; tip = top; root = base; ink = limit; visible = active;
+    },
+    treeHit(x, y) {
+      if (!visible || y < tip - 18 || y > Math.min(root + 5, ink)) return false;
+      const height = Math.max(1, root - tip);
+      const depth = Math.max(0, (y - tip) / height);
+      const extent = depth > .965 ? 18 : Math.max(20, height * .39 * depth + 12);
+      return Math.abs(x - cx) <= extent;
+    },
+    treeTap() {
+      palette = (palette + 1) % TREE_PALETTES.length;
+      if (motion.matches) refresh();
+    },
+    treeDouble() {
+      // Even with reduced motion the visitor can explicitly request one
+      // tree-only performance. Then the renderer returns to a still frame.
+      replayAt = performance.now();
+      if (motion.matches) refresh();
+    }
+  };
+}
+
 // Same prism math as src/prism.ts (port of quattro4maggi BShader.ts; see SOURCES.md)
 // and star field from src/scene.ts. The refraction source is the current tree frame.
 function createTreePrism(THREE,renderer,session){
@@ -5426,6 +5475,24 @@ function startCompatibleTree(canvas) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('此浏览器无法启动 Canvas 2D。');
 
+  // Share a few bands of tints; don't parse CSS or allocate colours on tap.
+  const swatches = new Map();
+  function swatch(color, band) {
+    const key = color + ':' + band;
+    if (!swatches.has(key)) {
+      const source = parseInt(color.slice(1), 16);
+      const light = .22 * (source >> 16) + .71 * ((source >> 8) & 255) + .07 * (source & 255);
+      const blend = smooth(.20, .78, band / 24);
+      swatches.set(key, TREE_PALETTES.map(pair => {
+        if (!pair) return color;
+        const [low, high] = pair;
+        const rgb = low.map((v,i) => Math.round(light * Math.sqrt(v + (high[i]-v)*blend)));
+        return 'rgb(' + rgb.join(',') + ')';
+      }));
+    }
+    return swatches.get(key);
+  }
+
   function makeTree() {
     const points = [];
     const foliage = ["#47686b", "#668698", "#97b2b9", "#aebbd0", "#d5e2dc"];
@@ -5435,6 +5502,7 @@ function startCompatibleTree(canvas) {
       points.push({
         x: radius * Math.cos(angle), y, z: radius * Math.sin(angle) * .86,
         color, size, glow, seed, sweep: lane * TAU / 5 + .3 * seed,
+        tones: lane === 0 ? swatch(color, Math.round(y*24)) : null, trunk:lane === 4,
         start: 4.7 + .58 * (1 - y) + .58 * seed,
         duration: 1.12 + 1.65 * (1 - y) + .22 * seed
       });
@@ -5482,8 +5550,8 @@ function startCompatibleTree(canvas) {
     return points.sort((a, b) => a.z - b.z);
   }
 
-  function drawTree(ctx, tree, t, project, scale) {
-    const turn = treeGesture.update();
+  function drawTree(ctx, tree, t, project, scale, ink) {
+    const turn = treeGesture.update(), palette = actions.palette;
     if (t < 4.7) return;
     const cosine = Math.cos(turn), sine = Math.sin(turn);
     ctx.save();
@@ -5504,8 +5572,9 @@ function startCompatibleTree(canvas) {
       const at = project(x * cosine + z * sine, y, depth);
       const width = Math.max(.65, scale * p.size);
       const pulse = .79 + .21 * Math.sin(t * 1.8 + p.seed * 32);
-      const alpha = Math.min(1, u * 6) * pulse * (.72 + .65 * depth);
-      ctx.fillStyle = p.color;
+      const rootFade = p.trunk ? smooth(1, 8, ink - at.y) : 1;
+      const alpha = Math.min(1, u * 6) * pulse * (.72 + .65 * depth) * rootFade;
+      ctx.fillStyle = p.tones ? p.tones[palette] : p.color;
       if (p.glow) {
         ctx.globalAlpha = alpha * .12;
         ctx.beginPath();
@@ -5592,7 +5661,7 @@ function startCompatibleTree(canvas) {
       for (const {angle, drift} of sky.halo) {
         const depth = Math.sin(angle), r = radius * (.96 + .09 * drift) / (1 - .27 * depth);
         const x = top.x + r * Math.cos(angle);
-        const y = top.y + r * (.31 * depth - .14 + .055 * Math.cos(angle));
+        const y = top.y - TREE_DROP + r * (.31 * depth - .14 + .055 * Math.cos(angle));
         ctx.globalAlpha = Math.sin(Math.PI * age) ** .5 * (.16 + .66 * drift);
         ctx.fillRect(x, y, 1 + 2 * drift, 1 + drift);
       }
@@ -5600,13 +5669,13 @@ function startCompatibleTree(canvas) {
     ctx.restore();
   }
 
-  function drawFinale(ctx, sky, t, w, h, scale, top, base) {
-    if (t < 9.65) return;
-    const radius = Math.max(5, scale * .021), star = smooth(9.65, 10, t);
+  function drawFinale(ctx, sky, t, w, h, scale, top, base, treeTime) {
+    if (treeTime < 9.65 && t <= 11) return;
+    const radius = Math.max(5, scale * .021), star = smooth(9.65, 10, treeTime);
     ctx.save();
     ctx.globalAlpha = star;
     ctx.shadowColor = '#edd0a5';
-    ctx.shadowBlur = radius * (1.2 + .22 * Math.sin(t));
+    ctx.shadowBlur = radius * (1.2 + .22 * Math.sin(treeTime));
     ctx.fillStyle = '#ffebc0';
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
@@ -5624,7 +5693,7 @@ function startCompatibleTree(canvas) {
         if (!p) continue;
         const flight = Math.sin(Math.PI * p), phase = dot.seed * TAU;
         const fromX = base.x + scale * .23 * Math.cos(phase);
-        const fromY = base.y - scale * (.16 + .28 * dot.seed);
+        const fromY = base.y - TREE_DROP - scale * (.16 + .28 * dot.seed);
         const angle = (dot.x - 290) * size / midRadius;
         const radial = midRadius + (54 - dot.y) * size;
         const x = (1 - p) * fromX + p * (.5*w + Math.sin(angle) * radial);
@@ -5704,11 +5773,11 @@ function startCompatibleTree(canvas) {
       const x = head.x + drift * Math.sin(orbit) + fringe * Math.cos(orbit * 2);
       const y = head.y + drift * 0.45 * Math.sin(orbit * 1.3) + fringe * Math.sin(orbit);
       const point = project(x, y, head.z + drift * Math.cos(orbit));
-      const r = (0.5 + 0.001 * scale) * s.size;
+      const grain = (0.5 + 0.001 * scale) * s.size;
       ctx.fillStyle = colors[s.lane % 4];
       const gap = Math.hypot(point.x-w*.5,h-point.y)-r;
       ctx.globalAlpha = fade * smooth(.04*r,.31*r,gap) * (0.12 + 0.7 * (1 - s.lag)) * (0.3 + 0.7 * release);
-      ctx.fillRect(point.x, point.y, r, r);
+      ctx.fillRect(point.x, point.y, grain, grain);
     }
     ctx.globalAlpha = fade * release;
     for (let lane = 0; lane < 8; lane++) {
@@ -5740,8 +5809,10 @@ function startCompatibleTree(canvas) {
 
   let started = performance.now(), frame = 0;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const actions = treeActions(motion, repaint);
   function paint(now) {
     const t = motion.matches ? 17 : (now - started) / 1000;
+    const treeTime = actions.time(t, now, 1.25, 12);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const arc = treeArcLayout(w,h);
     const settle = smooth(3.25, 7.55, t);
@@ -5757,19 +5828,20 @@ function startCompatibleTree(canvas) {
       const lens = 1 / (1 - depth * 0.31);
       return {
         x: centerX + (x * cos - z * sin - lead.x * follow * 0.67) * scale * lens,
-        y: baseY - (y - lead.y * follow * 0.81 - depth * 0.09) * scale * lens,
+        y: TREE_DROP + baseY - (y - lead.y * follow * 0.81 - depth * 0.09) * scale * lens,
         depth
       };
     }
     const top = project(0, 1, 0), base = project(0, 0, 0);
+    actions.bounds(base.x, top.y, base.y, arc.top, treeTime >= 4.7);
     drawSky(ctx, sky, t, w, h, scale, top);
-    drawFootlight(t, base, scale, arc.radius);
-    drawTree(ctx, tree, t, project, scale);
-    drawFlight(t, project, scale, w, h, arc.radius);
-    drawCrest(t, project, scale);
+    drawFootlight(treeTime, base, scale, arc.radius);
+    drawTree(ctx, tree, treeTime, project, scale, arc.top + 32 * (1-smooth(11,12,t)));
+    drawFlight(treeTime, project, scale, w, h, arc.radius);
+    drawCrest(treeTime, project, scale);
     drawCompatiblePrism(ctx, w, h, arc.radius, motion.matches ? 0 : t);
-    drawFinale(ctx, sky, t, w, h, scale, top, base);
-    if (!motion.matches) frame = requestAnimationFrame(paint);
+    drawFinale(ctx, sky, t, w, h, scale, top, base, treeTime);
+    if (!motion.matches || actions.replaying) frame = requestAnimationFrame(paint);
   }
 
   function resize() {
@@ -5777,11 +5849,15 @@ function startCompatibleTree(canvas) {
     canvas.width = Math.round(canvas.clientWidth * ratio);
     canvas.height = Math.round(canvas.clientHeight * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    repaint();
+  }
+
+  function repaint() {
     cancelAnimationFrame(frame);
     paint(performance.now());
   }
-
-  treeGesture.redraw = () => paint(performance.now());
+  treeGesture.tree = actions;
+  treeGesture.redraw = repaint;
   resize();
   window.addEventListener('resize', resize);
   motion.addEventListener('change', resize);
@@ -5800,6 +5876,33 @@ function startFullTree(session) {
 'use strict';
 const { THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = NoelGraphics;
 const TAU = 2 * Math.PI;
+
+// Project every tree layer by the same CSS displacement at any depth / DPR.
+// This avoids moving the mountains or having the star drift off its branch.
+const treeFrame = {value:new THREE.Vector4(1,1,0,0)};
+const treeProjection = /* glsl */ `
+  uniform vec4 uTreeFrame;
+  vec4 treeClip(vec4 view) {
+    vec4 clip = projectionMatrix * view;
+    clip.y -= clip.w * uTreeFrame.z;
+    return clip;
+  }
+  // Only at the inside of the arc on short screens: feather the last bark
+  // grains rather than letting them strike the capital C of Christmas.
+  float inkGap(vec4 clip) {
+    vec2 p = (clip.xy/clip.w + vec2(0.,1.)) * .5 * uTreeFrame.xy;
+    return length(p) - uTreeFrame.w;
+  }
+`;
+const treePigment = /* glsl */ `
+  uniform vec4 uLow;
+  uniform vec3 uHigh;
+  vec3 tintGrain(vec3 source, float y, float seed) {
+    float energy = dot(source, vec3(.22,.71,.07));
+    vec3 tint = mix(uLow.rgb, uHigh, smoothstep(-2.25,2.18,y + .6*(seed-.5)));
+    return mix(source, tint*energy, uLow.a);
+  }
+`;
 
 // 粒子资源与取样
 // Give each layer its own repeatable stream, independent of render timing.
@@ -5923,11 +6026,13 @@ function seedDust(count) {
 function createPrelude(scene) {
   const uniforms = {
     t: {value:0}, ratio: {value:Math.min(window.devicePixelRatio || 1, 1.6)},
+    uTreeFrame:treeFrame,
     origin: {value:new THREE.Vector3(...ORIGIN)},
   };
   const material = glowMaterial({
     uniforms, depthTest: true,
     vertexShader: `
+      uniform vec4 uTreeFrame;
       uniform float t, ratio;
       uniform vec3 origin;
       attribute vec3 dustColor;
@@ -5962,6 +6067,7 @@ function createPrelude(scene) {
 
         vec4 view = modelViewMatrix*vec4(p,1.);
         gl_Position = projectionMatrix*view;
+        gl_Position.y -= converge * uTreeFrame.z * gl_Position.w;
         float depthScale = clamp(9./max(1.,-view.z),.63,1.38);
         gl_PointSize = ratio * max(1.,grain.x*depthScale*(1.-.37*captured));
       }
@@ -6158,6 +6264,7 @@ function makeSeeds() {
 }
 
 const grainVertex = /* glsl */ `
+  ${treeProjection}
   attribute vec4 aGroup, aCharacter;
   attribute vec3 aColor;
   uniform sampler2D uFlow;
@@ -6228,7 +6335,7 @@ const grainVertex = /* glsl */ `
     float landing=mix(1.,.34,smoothstep(finish-.46,finish,arrival));
     vec3 world=spine + (normal*spread.x + binormal*spread.y)*envelope*landing;
     vec4 mv=modelViewMatrix*vec4(world,1.);
-    gl_Position=projectionMatrix*mv;
+    gl_Position=treeClip(mv);
 
     float life;
     if (deposited){
@@ -6279,7 +6386,7 @@ const grainFragment = /* glsl */ `
 
 function createComet(scene, prismSize) {
   const uniforms = {
-    uPrism: prismSize,
+    uPrism: prismSize, uTreeFrame:treeFrame,
     uFlow: {value: makeFlowMap()},
     uTime: {value: 0},
     uDpr: {value: 1},
@@ -6353,6 +6460,7 @@ function lampJewels(uniforms) {
   const material = glowMaterial({
     uniforms,
     vertexShader: `
+      ${treeProjection}
       uniform float uTime, uProjection;
       attribute vec4 timing;
       attribute vec3 style;
@@ -6366,7 +6474,7 @@ function lampJewels(uniforms) {
           (1. - smoothstep(.015, .29, crestAge)) * timing.w;
         strength = lit*style.y*(.86+.19*glimmer+.52*exp(-8.*abs(age-.08))+crest);
         kind = style.z;
-        gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_Position = treeClip(modelViewMatrix*vec4(position,1.));
         gl_PointSize = max(1.,style.x*uProjection);
       }`,
     fragmentShader: `
@@ -6454,6 +6562,7 @@ function hangingOrnaments(pine, uniforms) {
   const material=glowMaterial({
     uniforms,
     vertexShader:`
+      ${treeProjection}
       uniform float uTime,uProjection;
       attribute vec3 anchor,current;
       attribute vec4 traits;
@@ -6468,7 +6577,7 @@ function hangingOrnaments(pine, uniforms) {
         vec3 p=mix(current,anchor,form);
         p+=rise*vec3(.042*sin(seed*55.),.105+.04*cos(seed*39.),.07*sin(seed*31.));
         p+=position*form+vec3(.017*sin(uTime*1.4+pigment.y*18.)*abs(position.y)*form,0.,0.);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_Position=treeClip(modelViewMatrix*vec4(p,1.));
         gl_PointSize=max(1.,traits.z*uProjection*(1.03+.12*rise));
         col=mix(vec3(.51,.047,.118),vec3(.82,.18,.20),seed*seed);
         if(pigment.x>.5) col=pigment.x>1.5 ? vec3(.92,.48,.39) : vec3(.73,.50,.25);
@@ -6487,7 +6596,7 @@ function hangingOrnaments(pine, uniforms) {
 }
 
 function createOrnaments(scene,pine) {
-  const uniforms = {uTime:{value:0},uProjection:{value:1}};
+  const uniforms = {uTreeFrame:treeFrame,uTime:{value:0},uProjection:{value:1}};
   const group = new THREE.Group();
   group.add(lampJewels(uniforms),hangingOrnaments(pine,uniforms));
   scene.add(group);
@@ -6673,6 +6782,8 @@ const crestShader = /* glsl */ `
 `;
 
 const stardustVertex = /* glsl */ `
+  ${treeProjection}
+  ${treePigment}
   uniform float uTime, uProgress, uPixelRatio, uScreenHeight;
   attribute vec4 aRoute, aStar, aWisp;
   attribute vec3 aFlow;
@@ -6729,7 +6840,7 @@ const stardustVertex = /* glsl */ `
     float crest=dewCrest(position)*smoothstep(.43,.85,edge)*(.33+.67*bright);
     color+=crest*mix(vec3(.44,.66,.88),vec3(.83,.71,.92),smoothstep(.72,.94,seed));
     color+=vec3(.16,.22,.34)*ignition*edge;
-    vColor=mix(vec3(.15,.29,.44),color,grow);
+    vColor=tintGrain(mix(vec3(.15,.29,.44),color,grow),position.y,seed);
     vAlpha=smoothstep(0.,.12,age)*mix(.42,.59+.26*seed,bright);
     vAlpha=mix(vAlpha,.90*grow,gem);
     vAlpha*=1.-.11*fiber;
@@ -6744,7 +6855,9 @@ const stardustVertex = /* glsl */ `
     vec4 view=modelViewMatrix*vec4(p,1.);
     float viewDepth=projectionMatrix[3][3]<.5 ? clamp(15./max(2.,-view.z),.78,1.30) : 1.;
     gl_PointSize=max(1.,px*uPixelRatio*viewScale*viewDepth*(.78+.22*grow+.21*crest));
-    gl_Position=projectionMatrix*view;
+    gl_Position=treeClip(view);
+    // The very lowest boughs approach the lettering in phone landscape.
+    if (gl_Position.y < 0.) vAlpha *= mix(.17, 1., smoothstep(-1.,5.,inkGap(gl_Position)));
   }
 `;
 const stardustFragment = /* glsl */ `
@@ -6815,6 +6928,8 @@ function makeDew(lights,uniforms) {
   const material=glowMaterial({
     uniforms,
     vertexShader: /* glsl */ `
+      ${treeProjection}
+      ${treePigment}
       uniform float uTime,uPixelRatio,uScreenHeight;
       attribute vec3 aStyle,aColor;
       attribute vec2 aTiming;
@@ -6832,11 +6947,11 @@ function makeDew(lights,uniforms) {
         vRay=aStyle.z; vColor=aColor*(1.0+ignite*0.32);
         float crest=dewCrest(position);
         vec3 dewTint=mix(vec3(.81,1.06,1.25),vec3(1.12,.96,1.18),smoothstep(.70,.93,aTiming.y));
-        vColor=mix(vColor,dewTint,crest);
+        vColor=tintGrain(mix(vColor,dewTint,crest),position.y,aTiming.y);
         vIntensity+=crest*aStyle.y*(.9+.8*aTiming.y);
         vec3 p=position;
         gl_PointSize=max(1.,aStyle.x*uPixelRatio*(1.+.36*crest)*clamp(sqrt(uScreenHeight/(780.*uPixelRatio)),0.79,1.36));
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_Position=treeClip(modelViewMatrix*vec4(p,1.));
       }`,
     fragmentShader: /* glsl */ `
       varying float vIntensity,vRay;
@@ -6858,7 +6973,10 @@ function makeDew(lights,uniforms) {
 function createPine(scene) {
   const random=seededRandom(0x17e8ccaa);
   const {stars,lights,twigTips}=scatterCrown(random,window.innerWidth<700);
-  const uniforms={uTime:{value:0},uProgress:{value:0},uPixelRatio:{value:1},uScreenHeight:{value:800}};
+  const uniforms={
+    uTime:{value:0},uProgress:{value:0},uPixelRatio:{value:1},uScreenHeight:{value:800},
+    uTreeFrame:treeFrame,uLow:{value:new THREE.Vector4(0,0,0,0)},uHigh:{value:new THREE.Vector3()}
+  };
   const tree=makeStardust(stars,uniforms);
   const dew=makeDew(lights,uniforms);
   trackBufferHeight(tree, uniforms.uScreenHeight);
@@ -6872,7 +6990,12 @@ function createPine(scene) {
       }
       return [...closest];
     },
-    update(time,pixelRatio) {
+    update(time,pixelRatio,palette) {
+      const colors = TREE_PALETTES[palette];
+      if (colors) {
+        uniforms.uLow.value.set(...colors[0],1);
+        uniforms.uHigh.value.fromArray(colors[1]);
+      } else uniforms.uLow.value.w = 0;
       uniforms.uTime.value=time;
       uniforms.uPixelRatio.value=pixelRatio;
       uniforms.uProgress.value=routeProgress(time) + Math.max(0,time-ROUTE_END)/ROUTE_DURATION;
@@ -6950,10 +7073,11 @@ function makeWoodGrains(compact) {
 }
 
 function createTrunk(scene) {
-  const uniforms = {uTime:{value:0}, uDpr:{value:1}, uHeight:{value:800}};
+  const uniforms = {uTreeFrame:treeFrame, uTime:{value:0}, uDpr:{value:1}, uHeight:{value:800}};
   const material = new THREE.ShaderMaterial({
     uniforms, transparent:true, depthTest:false, depthWrite:false,
     vertexShader: /* glsl */ `
+      ${treeProjection}
       uniform float uTime,uDpr,uHeight;
       attribute vec3 aSource,aColor;
       attribute vec4 aDetail,aSpread;
@@ -6981,7 +7105,7 @@ function createTrunk(scene) {
         up.xz+=rake*vec2(cos(orbital+grow*1.5),sin(orbital+grow*1.5));
         p=mix(p,up,step(touch,uTime));
         vec4 view=modelViewMatrix*vec4(p,1.);
-        gl_Position=projectionMatrix*view;
+        gl_Position=treeClip(view);
         float scale=.5*uHeight*projectionMatrix[1][1]/max(.01,-view.z);
         float pulse=sin(phase*5.7+uTime*(1.15+.7*seed));
         float ember=smoothstep(.86,.99,seed)*(.45+.55*pow(max(0.,pulse),5.));
@@ -6992,6 +7116,7 @@ function createTrunk(scene) {
         float fade=smoothstep(birth,birth+.105,uTime);
         vAlpha=fade*mix(.16+.46*seed*seed+.30*ember,.61+.23*aSpread.w,cooling);
         vAlpha*=1.-.46*cooling*smoothstep(.78+.12*seed,1.,height);
+        vAlpha*=smoothstep(1.,8.,inkGap(gl_Position));
         vStretch=mix(.90,1.12+.24*aSpread.w,cooling);
         gl_PointSize=clamp(scale*aSpread.z*(1.+.23*cooling+.55*ember),
           (1.10+.38*ember)*uDpr,3.3*uDpr);
@@ -7444,10 +7569,11 @@ function summitGrains() {
 function createSummit(scene) {
   const time={value:0}, dpr={value:1}, bufferHeight={value:800};
   const material = new THREE.ShaderMaterial({
-    uniforms:{uTime:time,uDpr:dpr,uBufferHeight:bufferHeight,
+    uniforms:{uTreeFrame:treeFrame,uTime:time,uDpr:dpr,uBufferHeight:bufferHeight,
       uSummit:{value:new THREE.Vector3(...STAR_POSITION)}},
     transparent:true,depthTest:false,depthWrite:false,
     vertexShader: /* glsl */ `
+      ${treeProjection}
       uniform float uTime,uDpr,uBufferHeight;
       uniform vec3 uSummit;
       attribute vec4 aMotion,aGrain;
@@ -7497,7 +7623,7 @@ function createSummit(scene) {
           vHalo=1.;
         }
         vec4 view=modelViewMatrix*vec4(p,1.);
-        gl_Position=projectionMatrix*view;
+        gl_Position=treeClip(view);
         float pixels=.5*uBufferHeight*projectionMatrix[1][1]/max(.01,-view.z);
         float worldSize=mix(.012+leading*.014,.010+.006*rim,fold)*aGrain.w;
         gl_PointSize=clamp(worldSize*pixels,1.03*uDpr,4.1*uDpr);
@@ -7515,13 +7641,15 @@ function createSummit(scene) {
       }`
   });
   const cloud=particleCloud(summitGrains(),material, 7, 'Summit star');
-  const wave=makeSkyWave(time,dpr,bufferHeight);
+  const skyTime={value:0};
+  const wave=makeSkyWave(skyTime,dpr,bufferHeight);
   cloud.visible=false;
   trackBufferHeight(cloud, bufferHeight);
   scene.add(cloud,wave.points);
-  return {update(t,pixelRatio){
+  return {update(t,pixelRatio,worldTime){
     cloud.visible=t>=STAR_IMPACT-ASCENT;
-    wave.update(t);
+    skyTime.value=worldTime;
+    wave.update(worldTime);
     time.value=t;
     dpr.value=pixelRatio;
   }};
@@ -7588,7 +7716,7 @@ function mountainLayer(scene, wave, peaks, z, front) {
 }
 
 function createStage(scene, prismSize) {
-  const time={value:0};
+  const time={value:0}, footTime={value:0};
   const wave={value:0};
   const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
     uniforms:{uRadius:wave},
@@ -7627,13 +7755,14 @@ function createStage(scene, prismSize) {
   // is the live hemisphere radius, not an ellipse foreshortened by the camera.
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     transparent:true, depthTest:false, depthWrite:false,
-    uniforms: { uTime:time, uPrism:prismSize },
+    uniforms: { uTime:footTime, uPrism:prismSize, uTreeFrame:treeFrame },
     vertexShader: `
+      ${treeProjection}
       uniform vec3 uPrism;
       varying vec2 fromCentre;
       varying float worldScale;
       void main() {
-        vec4 anchor = projectionMatrix * modelViewMatrix * vec4(0.,0.,0.,1.);
+        vec4 anchor = treeClip(modelViewMatrix * vec4(0.,0.,0.,1.));
         worldScale = .5 * uPrism.y * projectionMatrix[1][1] / anchor.w;
         float r = uPrism.z;
         vec2 offset = vec2(position.x*r, position.y*(.33*r+14.) - .28*r);
@@ -7711,9 +7840,10 @@ function createStage(scene, prismSize) {
   }));
   motes.renderOrder = -1;
   scene.add(motes);
-  return { update(t, pixelRatio) {
+  return { update(t, pixelRatio, treeTime) {
     wave.value=skyWaveRadius(t);
-    floor.visible=t>7.1 && t<STAR_IMPACT+1.8;
+    floor.visible=treeTime>7.1 && treeTime<STAR_IMPACT+1.8;
+    footTime.value=treeTime;
     for(const ridge of ridges) ridge.visible=t>=STAR_IMPACT;
     time.value = t;
     ratio.value = pixelRatio;
@@ -8169,12 +8299,14 @@ const spindrift = setting === 'snow' ? createSpindrift(scene) : null;
 const lettering = createLettering(scene, requestedFace);
 const summit = createSummit(scene);
 const aurora = createAurora(scene);
-const layers = [atmosphere, spindrift, prelude, comet, pine, trunk, summit, aurora, lettering].filter(Boolean);
+const worldLayers = [spindrift, prelude, aurora, lettering].filter(Boolean);
+const boundsTip = new THREE.Vector3(), boundsFoot = new THREE.Vector3();
+const actions = treeActions(motionPreference, refreshMotion);
 const mix = THREE.MathUtils.lerp;
 const ease = (a, b, t) => THREE.MathUtils.smoothstep(t, a, b);
 const focus = new THREE.Vector3();
 const lead = [0, 0, 0];
-let pixelHeight = 1;
+let pixelHeight = 1, inkHeight = 0;
 let aspect = 1;
 let finalHeight = 10;
 let finalX = 0;
@@ -8191,6 +8323,8 @@ function resize() {
   aspect = width / height;
   pixelHeight = height;
   const arc = lettering.resize(width,height);
+  inkHeight = height - arc.top;
+  treeFrame.value.set(width,height,2*TREE_DROP/height,inkHeight);
   const portraitSpace = Math.min(height * .81, (arc.top - Math.min(14, height * .024)) / .95);
   finalHeight = Math.max(9.65 * height / Math.max(1, portraitSpace), 6.84 / aspect);
   finalX = 0;
@@ -8237,29 +8371,43 @@ function frameCamera(t) {
   return height;
 }
 
-function renderFrame(t) {
+function renderFrame(t, now = performance.now()) {
+  const treeTime = actions.time(t, now, FLIGHT_START, 14);
+  treeFrame.value.w = inkHeight - 32 * (1 - ease(FIRST_GRAIN-.30,FIRST_GRAIN+.55,t));
   // Do not swing the camera-tracked ascent. Once it reaches the tip, the
   // comet traces the garland in the same local coordinates as the lamps.
-  evergreen.rotation.y = treeGesture.update() * ease(FLIGHT_END - .38, FLIGHT_END, t);
+  evergreen.rotation.y = treeGesture.update() * ease(FLIGHT_END - .38, FLIGHT_END, treeTime);
   const ratio = renderer.getPixelRatio();
   const viewHeight = frameCamera(t);
-  for (const layer of layers) layer.update(t, ratio);
-  ornaments.update(t, ratio, pixelHeight, viewHeight);
+  for (const layer of worldLayers) layer.update(t, ratio);
+  atmosphere.update(t, ratio, treeTime);
+  comet.update(treeTime, ratio);
+  pine.update(treeTime, ratio, actions.palette);
+  trunk.update(treeTime, ratio);
+  summit.update(treeTime, ratio, t);
+  ornaments.update(treeTime, ratio, pixelHeight, viewHeight);
   const passingLight = ease(WOOD_SET-.08,WOOD_SET+.25,t) * (1-ease(CREST_END,CREST_END+.5,t));
   bloom.strength = .16 + .09*ease(2.45,3.5,t) + .065*ease(6.8,9.5,t) + .055*passingLight;
   renderer.toneMappingExposure = 1.04;
   composer.render();
   prism.draw(motionPreference.matches ? 0 : t);
+  // Reuse the camera that actually drew the frame, even during the dolly.
+  boundsTip.fromArray(STAR_POSITION).project(camera);
+  boundsFoot.set(0,GROUND,0).project(camera);
+  const {x:w, y:h} = treeFrame.value;
+  actions.bounds((1+boundsFoot.x)*.5*w, (1-boundsTip.y)*.5*h+TREE_DROP,
+    (1-boundsFoot.y)*.5*h+TREE_DROP, h-inkHeight, treeTime >= FLIGHT_END);
 }
 
 function tick(now) {
-  renderFrame(playbackOffset + Math.max(0,now-startTime) / 1000);
-  animationFrame = requestAnimationFrame(nextFrame);
+  const t = motionPreference.matches ? settledTime : playbackOffset + Math.max(0,now-startTime) / 1000;
+  renderFrame(t, now);
+  if (!motionPreference.matches || actions.replaying) animationFrame = requestAnimationFrame(nextFrame);
 }
 
 function refreshMotion() {
   cancelAnimationFrame(animationFrame);
-  if (motionPreference.matches) {
+  if (motionPreference.matches && !actions.replaying) {
     renderFrame(settledTime);
     return;
   }
@@ -8286,6 +8434,7 @@ session.onStop(() => {
 });
 observer.observe(canvas);
 
+treeGesture.tree = actions;
 treeGesture.redraw = session.guard(() => renderFrame(settledTime));
 motionPreference.addEventListener('change', changeMotion);
 
