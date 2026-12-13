@@ -9,12 +9,12 @@
   <a href="docs/images/home-mobile.png"><img src="docs/images/home-mobile.png" width="24%" alt="起点：星空下的玻璃半球，轻点或上滑进入。"></a>
   <a href="docs/images/earth-mobile.png"><img src="docs/images/earth-mobile.png" width="24%" alt="地球：极光和云朵下有山峰、树木和海洋。"></a>
   <a href="docs/images/football-mobile.png"><img src="docs/images/football-mobile.png" width="24%" alt="足球：点击 like 后出现的世界杯比赛用球。"></a>
-  <a href="docs/images/aurora-mobile.png"><img src="docs/images/aurora-mobile.png" width="24%" alt="圣诞树：金色粒子沿玻璃半球上缘拼出 Merry Christmas。"></a>
+  <a href="docs/images/aurora-mobile.png"><img src="docs/images/aurora-mobile.png" width="24%" alt="圣诞树：球沿的金色粒子写着 Merry Christmas，半球里是长按后出现的「悦饼」。"></a>
 </p>
 
 ## 这三行字里藏着什么？
 
-**Hi There.**　点这句问候，开场的玻璃半球会再出现一次。这次，半球上方是一棵极光圣诞树。轻点画面任意位置、按 `Esc` 或用浏览器后退，就能回到刚才的星球或足球。树只在打开时加载，没有音乐和播放按钮。
+**Hi There.**　点这句问候，星球会落回底部，变成玻璃半球。极光下的圣诞树可以左右拖动。长按半球，金色粒子会在里面写出「悦饼」；轻点半球，就能回到刚才的星球或足球。
 
 **I’m YUEB1NG.**　点开模糊的名字，等几秒，它就会变成我的头像。点头像切换白天和星夜，下一次打开仍会沿用你的选择。
 
@@ -29,6 +29,7 @@
 | 换一颗星球 | 点星球退回起点，再进入。八大行星、月球和太阳共 10 个场景 |
 | 收拢或放开星环 | 长按星球 550 毫秒或按 `O`。点封面会弹出贴纸，不会播放歌曲 |
 | 键盘打开圣诞树 | 用 `Tab` 选中 `Hi There.`，按 `Enter` 或空格 |
+| 在树下用键盘 | 用 `←` 和 `→` 转动树。聚焦半球时，按住 `Enter` 或空格 550 毫秒显示名字，短按返回。也可用浏览器后退 |
 
 主页会跟随系统的“减少动态效果”设置，简化旋转和切换。[交互说明](docs/INTERACTIONS.zh-CN.md)
 
@@ -60,9 +61,9 @@ npm run preview
 
 ## 从哪里读代码
 
-- **星环**：[场景渲染](src/scene.ts) 控制封面聚散，[封面选择](src/cover-picker.ts) 尽量避开刚展示过的图。
+- **星环**：[场景渲染](src/scene.ts) 控制封面聚散，[封面动画](src/cover-motion.ts) 让大小不一的封面相遇时先让一让，再回到原来的轨迹。[封面选择](src/cover-picker.ts) 尽量避开刚展示过的图。
 - **足球**：[球面绘制](src/matchballs.ts) 把接缝和印花分开处理。[粒子转场](src/football-transition.ts) 将同一批点从旧模型送到新球面，[六种轨迹](src/particle-motions.ts) 每轮打乱一次。
-- **圣诞树**：[入口](src/aurora.ts) 按需载入[独立场景](public/aurora-christmas-tree.html)。[主页](src/main.ts) 在树打开时暂停绘制，退出时恢复。
+- **圣诞树**：[入口](src/aurora.ts) 按需载入[独立场景](public/aurora-christmas-tree.html)，不播放音乐，也没有播放按钮。[主页](src/main.ts) 在树打开时暂停绘制，退出时恢复。
 
 <details>
 <summary>部署、验证记录与素材许可</summary>
@@ -72,7 +73,7 @@ npm run preview
 - [阿里云](deploy/aliyun/README.md)：主站采用 Node.js 适配层和本地存储，服务器定时器按北京时间零点刷新歌单。[Umami 配置](deploy/umami/README.md)
 - [Cloudflare](docs/DEPLOY.md)：可选 Worker + R2 方案。需另行配置 `BUCKET`、服务端密钥 `PLAYLIST_UPDATER_TOKEN` 和调度器。[歌单刷新机制](docs/playlist-refresh.md)
 
-[本次展示页记录](docs/development/review-20261213-showcase.md) · [极光树本地验收](docs/development/review-20261213-aurora.md) · [此前的正式站验证](docs/development/release-20261213.md) · [历史开发记录](docs/development/README.md)
+[极光树交互与封面动画](docs/development/review-20261213-aurora-round2.md) · [展示页记录](docs/development/review-20261213-showcase.md) · [极光树本地验收](docs/development/review-20261213-aurora.md) · [此前的正式站验证](docs/development/release-20261213.md) · [历史开发记录](docs/development/README.md)
 
 [贡献指南](CONTRIBUTING.md) · [来源与署名](SOURCES.md) · [素材许可](docs/ASSET-NOTICES.md)。字体、封面、地图和第三方代码各有许可，仓库公开不代表它们全部采用 MIT。
 

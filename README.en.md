@@ -9,12 +9,12 @@
   <a href="docs/images/home-mobile.png"><img src="docs/images/home-mobile.png" width="24%" alt="Start: tap or swipe up on the glass dome under a starry sky."></a>
   <a href="docs/images/earth-mobile.png"><img src="docs/images/earth-mobile.png" width="24%" alt="Earth: mountains, trees and oceans under clouds and an aurora."></a>
   <a href="docs/images/football-mobile.png"><img src="docs/images/football-mobile.png" width="24%" alt="Football: a World Cup match ball appears after tapping like."></a>
-  <a href="docs/images/aurora-mobile.png"><img src="docs/images/aurora-mobile.png" width="24%" alt="Christmas tree: gold particles spell Merry Christmas along the rim of the glass dome."></a>
+  <a href="docs/images/aurora-mobile.png"><img src="docs/images/aurora-mobile.png" width="24%" alt="Christmas tree: gold particles spell Merry Christmas along the rim, with 悦饼 inside the dome after a long press."></a>
 </p>
 
 ## Three lines worth tapping
 
-**Hi There.** Tap the greeting and the glass dome from the opening returns, this time beneath a Christmas tree lit by the aurora. Tap anywhere, press `Esc` or go back in your browser to pick up where you left off. The tree loads on demand, without music or playback controls.
+**Hi There.** Tap the greeting. The planet sinks back into the glass dome and a Christmas tree lights up under the aurora. Drag sideways to turn the tree. Hold the dome to spell 悦饼 in gold particles inside the glass, or tap it to return to your planet or football.
 
 **I’m YUEB1NG.** Reveal the blurred name. In a few seconds my avatar takes its place. Tap it to switch between daylight and a starry night. The site remembers your choice.
 
@@ -29,6 +29,7 @@
 | Visit the next world | Tap the planet to leave, then enter again. The sequence includes all eight planets, the Moon and the Sun |
 | Gather or release the ring | Hold the planet for 550 ms or press `O`. Tapping a cover releases stickers instead of playing a track |
 | Open the tree by keyboard | `Tab` to `Hi There.` and press `Enter` or Space |
+| Use the keyboard in the tree scene | Press `←` or `→` to rotate. With the dome focused, hold `Enter` or Space for 550 ms to reveal the name. A short press returns you to the previous scene. Browser Back also works. |
 
 The homepage respects your system’s reduced-motion setting for rotation and transitions. [Interaction notes in Chinese](docs/INTERACTIONS.zh-CN.md)
 
@@ -60,9 +61,9 @@ npm run preview
 
 ## Inside the scene
 
-- **Orbit.** The [scene renderer](src/scene.ts) gathers and releases the album covers. The [cover picker](src/cover-picker.ts) avoids recently shown artwork when possible.
+- **Orbit.** The [scene renderer](src/scene.ts) gathers and releases the album covers. [Cover motion](src/cover-motion.ts) lets the floating covers drift apart on contact and ease back into place. The [cover picker](src/cover-picker.ts) avoids recently shown artwork when possible.
 - **Football.** [Ball artwork](src/matchballs.ts) separates the print from the seams. A [single point cloud](src/football-transition.ts) moves between surfaces, drawing from [six motions](src/particle-motions.ts) in shuffled order.
-- **Christmas tree.** The [scene switcher](src/aurora.ts) loads a [standalone tree](public/aurora-christmas-tree.html). The [main loop](src/main.ts) pauses while it’s open and resumes when you leave.
+- **Christmas tree.** The [scene switcher](src/aurora.ts) loads a [standalone tree](public/aurora-christmas-tree.html) with no music or playback controls. The [main loop](src/main.ts) pauses while it’s open and resumes when you leave.
 
 <details>
 <summary>Hosting, verification and asset rights</summary>
@@ -72,7 +73,7 @@ The build writes the static frontend to `dist/client/` and the Worker to `dist/s
 - [Aliyun](deploy/aliyun/README.md): the main site uses a Node.js adapter, local storage and a server timer set to midnight in Asia/Shanghai. [Umami setup](deploy/umami/README.md)
 - [Cloudflare](docs/DEPLOY.md): the alternative Worker + R2 setup needs a `BUCKET` binding, a server-side `PLAYLIST_UPDATER_TOKEN` secret and a separate scheduler. [Playlist refresh](docs/playlist-refresh.md)
 
-[Showcase notes](docs/development/review-20261213-showcase.md) · [Local tree checks](docs/development/review-20261213-aurora.md) · [Earlier production checks](docs/development/release-20261213.md) · [Development archive](docs/development/README.md)
+[Tree interactions and cover motion](docs/development/review-20261213-aurora-round2.md) · [Showcase notes](docs/development/review-20261213-showcase.md) · [Local tree checks](docs/development/review-20261213-aurora.md) · [Earlier production checks](docs/development/release-20261213.md) · [Development archive](docs/development/README.md)
 
 [Contributing](CONTRIBUTING.md) · [Credits](SOURCES.md) · [Asset notices](docs/ASSET-NOTICES.md). Fonts, artwork, maps and third-party code retain their own terms. This repository does not grant a blanket MIT license.
 
