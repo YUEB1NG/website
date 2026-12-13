@@ -5332,7 +5332,7 @@ const treeSnow = (() => {
       g.state=1;
       g.x=(column+.5)*2/BINS;
       g.y=roof[column] - (.002+.0053*load[column]);
-      g.size=1.14+roll()*.91;
+      g.size=1.49+roll()*.96;
       g.z=depth;
       g.life=0;
       g.phase=roll()*6.283;
@@ -5445,8 +5445,9 @@ const treeSnow = (() => {
       g.life+=dt;
       if (g.state===1) {
         if (!paint) continue;
-        const glow=.68+.16*Math.cos(elapsed*1.7+g.phase);
-        particle(left+radius*g.x,top+radius*g.y,g.size*Math.min(1,radius/128),glow,g.z,.18);
+        const flash=Math.max(0,1-g.life/.35);
+        const glow=.78+.10*Math.cos(elapsed*1.7+g.phase)+.11*flash;
+        particle(left+radius*g.x,top+radius*g.y,g.size*Math.min(1,radius/128),glow,Math.max(.91,g.z),.26+.46*flash);
         settled++;
       } else {
         // Integrate the linear drag exactly. In particular the first tiny
