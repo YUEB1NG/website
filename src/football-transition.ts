@@ -39,22 +39,35 @@ function surface(root:THREE.Object3D,space:THREE.Matrix4,solid=false):Surface {
     meshes.push({geometry:object.geometry,material,matrix,table,end:total});
   });
   const positions=new Float32Array(count*3),colors=new Float32Array(count*3),point=new THREE.Vector3(),color=new THREE.Color(),uvPoint=new THREE.Vector2();
+  // One set of working values for the whole mesh, not new arrays, colours
+  // and a closure for each of the 6,000 surface points.
+  const pigment=new THREE.Color(),white=new THREE.Color('white');
   let seed=8187;const rand=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
   for(let i=0;i<count;i++){
-    const pick=rand()*total,mesh=meshes.find(m=>m.end>=pick);if(!mesh)continue;
+    const pick=rand()*total;
+    let meshIndex=0;
+    while(meshIndex<meshes.length&&meshes[meshIndex].end<pick)meshIndex++;
+    const mesh=meshes[meshIndex];if(!mesh)continue;
     const {geometry,material,matrix,table}=mesh,index=geometry.index,p=geometry.attributes.position,uv=geometry.attributes.uv,vertexColor=geometry.attributes.color;
     const face=search(table.areas,rand()*table.total)*3;
-    const ids=[0,1,2].map(k=>index?index.getX(face+k):face+k),s=Math.sqrt(rand()),t=rand(),weights=[1-s,s*(1-t),s*t];
+    const s=Math.sqrt(rand()),t=rand();
     point.set(0,0,0);uvPoint.set(0,0);let cr=0,cg=0,cb=0;
-    for(let k=0;k<3;k++){const n=ids[k],weight=weights[k];point.x+=p.getX(n)*weight;point.y+=p.getY(n)*weight;point.z+=p.getZ(n)*weight;if(uv){uvPoint.x+=uv.getX(n)*weight;uvPoint.y+=uv.getY(n)*weight;}if(vertexColor){cr+=vertexColor.getX(n)*weight;cg+=vertexColor.getY(n)*weight;cb+=vertexColor.getZ(n)*weight;}}
-    point.applyMatrix4(matrix).multiplyScalar(1.006).toArray(positions,i*3);color.copy(material.color??new THREE.Color('white'));
+    for(let k=0;k<3;k++){
+      const n=index?index.getX(face+k):face+k;
+      const weight=k===0?1-s:k===1?s*(1-t):s*t;
+      point.x+=p.getX(n)*weight;point.y+=p.getY(n)*weight;point.z+=p.getZ(n)*weight;
+      if(uv){uvPoint.x+=uv.getX(n)*weight;uvPoint.y+=uv.getY(n)*weight;}
+      if(vertexColor){cr+=vertexColor.getX(n)*weight;cg+=vertexColor.getY(n)*weight;cb+=vertexColor.getZ(n)*weight;}
+    }
+    point.applyMatrix4(matrix).multiplyScalar(1.006).toArray(positions,i*3);
+    color.copy(material.color??white);
     if(vertexColor&&material.vertexColors){color.r*=cr;color.g*=cg;color.b*=cb;}
     const map=material.map;
     if(map?.image){
       let pixels=texturePixels.get(map);
       if(!pixels){const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d',{willReadFrequently:true})!;ctx.drawImage(map.image as CanvasImageSource,0,0,128,128);pixels=ctx.getImageData(0,0,128,128);texturePixels.set(map,pixels);}
       map.transformUv(uvPoint);const x=Math.max(0,Math.min(127,Math.floor(uvPoint.x*128))),y=Math.max(0,Math.min(127,Math.floor(uvPoint.y*128))),n=(y*128+x)*4;
-      color.multiply(new THREE.Color().setRGB(pixels.data[n]/255,pixels.data[n+1]/255,pixels.data[n+2]/255,THREE.SRGBColorSpace));
+      color.multiply(pigment.setRGB(pixels.data[n]/255,pixels.data[n+1]/255,pixels.data[n+2]/255,THREE.SRGBColorSpace));
     }
     color.toArray(colors,i*3);
   }
@@ -143,7 +156,8 @@ export function prepareSolidSurface(object:THREE.Object3D,map?:THREE.Texture){
   const c=new THREE.Color();
   for(let i=0;i<count;i++){
     const y=(2*i+1)/count-1,phi=i*2.3999632297,r=Math.sqrt(1-y*y);
-    positions.set([-Math.cos(phi)*r,y,Math.sin(phi)*r],i*3);
+    const n=i*3;
+    positions[n]=-Math.cos(phi)*r;positions[n+1]=y;positions[n+2]=Math.sin(phi)*r;
     const x=Math.floor(((phi/(Math.PI*2))%1)*256),row=Math.floor(Math.acos(y)*128/Math.PI);
     const base=4*(row*256+x);
     if(rgb)c.setRGB(rgb[base]/255,rgb[base+1]/255,rgb[base+2]/255,THREE.SRGBColorSpace);
@@ -157,7 +171,9 @@ export function createFootballParticles(){
     const scatter=new Float32Array(count*3),delay=new Float32Array(count);
     for(let i=0;i<count;i++){
       const a=i*2.399963229728653,y=1-2*(i+.5)/count,r=Math.sqrt(1-y*y),spread=1.35+((i*37)%101)/101*.55;
-      scatter.set([Math.cos(a)*r*spread,y*1.35,Math.sin(a)*r*spread],i*3);delay[i]=(i%17)/17*.055;
+      const n=i*3;
+      scatter[n]=Math.cos(a)*r*spread;scatter[n+1]=y*1.35;scatter[n+2]=Math.sin(a)*r*spread;
+      delay[i]=(i%17)/17*.055;
     }
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('destination',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('scatter',new THREE.BufferAttribute(scatter,3));geometry.setAttribute('color',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('targetColor',new THREE.BufferAttribute(new Float32Array(count*3),3));geometry.setAttribute('delay',new THREE.BufferAttribute(delay,1));

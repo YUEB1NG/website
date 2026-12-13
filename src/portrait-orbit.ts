@@ -10,11 +10,15 @@ for(let i=1;i<=steps;i++){
   lengths.push(lengths[i-1]+Math.hypot(Math.cos(b)-Math.cos(a),(Math.sin(b)-Math.sin(a))*rise));
 }
 
-export function portraitOrbit(phase:number){
+export function portraitOrbit(phase:number,out={x:0,y:0,z:0,size:0}){
   const distance=((phase/tau)%1+1)%1*lengths[steps];
   let lo=0,hi=steps;
   while(lo+1<hi){const mid=(lo+hi)>>1;if(lengths[mid]<distance)lo=mid;else hi=mid;}
   const a=(lo+(distance-lengths[lo])/(lengths[hi]-lengths[lo]))/steps*tau;
   const sin=Math.sin(a),near=(1-sin)/2;
-  return {x:Math.cos(a)*radius,y:sin*radius*rise,z:-sin*radius*depth,size:.29+.14*near};
+  out.x=Math.cos(a)*radius;
+  out.y=sin*radius*rise;
+  out.z=-sin*radius*depth;
+  out.size=.29+.14*near;
+  return out;
 }

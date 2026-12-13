@@ -27,8 +27,7 @@ export class Scene {
   private staticFrame?:Frame;
   private allocated=false;
   private emptyPixel=new Uint8Array(4);
-  private paint = document.createElement('canvas');
-  private ctx = this.paint.getContext('2d')!;
+  private paint?:CanvasRenderingContext2D|null;
   private width=1; private height=1; private ratio=1;
   private elapsed=0; private active=false;
   private spread=Math.random();
@@ -125,16 +124,9 @@ export class Scene {
     const gl=this.gl!;if(this.lost)return;
     if(frame.active&&!this.active){this.elapsed=0;this.spread=Math.random();this.particles.forEach(p=>this.reset(p));}
     this.active=frame.active;if(frame.active)this.elapsed+=frame.dt*1000;
-    const ctx=this.ctx;
-    if(!frame.threeParticles){
-      if(this.paint.width!==this.canvas.width||this.paint.height!==this.canvas.height){
-        this.paint.width=this.canvas.width;this.paint.height=this.canvas.height;
-      }
-      ctx.clearRect(0,0,this.paint.width,this.paint.height);
-      ctx.save();ctx.scale(this.ratio,this.ratio);
-    }
     this.particleFrames.forEach(p=>p.visible=false);
-    if((!frame.reduced&&this.elapsed>=1500&&(frame.active||frame.planetMix>0||!frame.threeParticles))||frame.orbit){for(const [i,p] of this.particles.entries()){
+    if((!frame.reduced&&this.elapsed>=1500&&(frame.active||frame.planetMix>0||!frame.threeParticles))||frame.orbit){for(let i=0;i<this.particles.length;i++){
+      const p=this.particles[i];
       if(this.orbitMix<.001&&(this.elapsed<1500+p.delay||(!frame.active&&p.progress===0)))continue;
       if(!frame.reduced){
         // Keep a distinct exit path ready for every record, even after a long hold.
@@ -152,16 +144,12 @@ export class Scene {
     }}
     const frames=this.particleFrames;
     easeCoverContacts(frames,frame.reduced?0:frame.dt);
-    if(!frame.threeParticles)for(const [i,p] of this.particles.entries()){
-      const f=frames[i];
-      if(f.visible&&p.image.complete&&p.image.naturalWidth){ctx.globalAlpha=f.opacity;ctx.drawImage(p.image,f.x-f.size/2,f.y-f.size/2,f.size,f.size);}
-    }
-    if(!frame.threeParticles)ctx.restore();
+    const layer=frame.threeParticles?undefined:this.coverLayer();
 
     // The WebGL background has its own preserved drawing buffer. In reduced
     // motion the separate Three.js layer can change over a stationary sky.
     const prior=this.staticFrame;
-    this.staticFrame=frame.reduced&&frame.threeParticles?frame:undefined;
+    this.staticFrame=frame.reduced&&!layer?frame:undefined;
     if(prior&&this.staticFrame&&prior.day===frame.day&&prior.planetMix===frame.planetMix
       &&prior.x===frame.x&&prior.y===frame.y&&prior.radius===frame.radius)return;
 
@@ -172,8 +160,8 @@ export class Scene {
     gl.useProgram(base);
     gl.bindFramebuffer(gl.FRAMEBUFFER,direct?null:this.framebuffer!);
     gl.bindTexture(gl.TEXTURE_2D,this.layer!);
-    if(!frame.threeParticles){
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,this.paint);
+    if(layer){
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,layer);
       this.uploadedParticleLayer=true;
     }else if(this.uploadedParticleLayer){
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,this.emptyPixel);
@@ -193,6 +181,27 @@ export class Scene {
     gl.uniform1f(this.uniform(prism,'u_radius'),frame.radius*this.ratio);
     gl.uniform3f(this.uniform(prism,'u_bgColor'),frame.day?.957:0,frame.day?.965:0,frame.day?.98:0);
     gl.drawArrays(gl.TRIANGLES,0,6);
+  }
+  // WebGL1 fallback only: no full-size Canvas2D buffer/upload while
+  // the ring is idle, covers are still loading or all slots are invisible.
+  private coverLayer(){
+    if(!this.particleFrames.some(f=>f.visible))return;
+    if(this.paint===undefined)this.paint=document.createElement('canvas').getContext('2d');
+    const ctx=this.paint;if(!ctx)return;
+    const layer=ctx.canvas;
+    if(layer.width!==this.canvas.width||layer.height!==this.canvas.height){
+      layer.width=this.canvas.width;layer.height=this.canvas.height;
+    }
+    ctx.clearRect(0,0,layer.width,layer.height);
+    ctx.save();ctx.scale(this.ratio,this.ratio);
+    for(let i=0;i<this.particleFrames.length;i++){
+      const f=this.particleFrames[i],image=this.particles[i].image;
+      if(f.visible&&image.complete&&image.naturalWidth){
+        ctx.globalAlpha=f.opacity;ctx.drawImage(image,f.x-f.size/2,f.y-f.size/2,f.size,f.size);
+      }
+    }
+    ctx.restore();
+    return layer;
   }
   get orbitBlend(){return this.orbitMix;}
   get renderer(){return this.fallback?'fallback':'webgl';}

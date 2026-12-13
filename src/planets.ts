@@ -77,7 +77,9 @@ export class Planets {
   private orbitMix=0;
   private raycaster=new THREE.Raycaster();
   private orbitalPosition=new THREE.Vector3();
-  private naturalPosition=new THREE.Vector3();
+  private readonly orbitSlot=portraitOrbit(0);
+  private staticSurface?:THREE.Group;
+  private studioMap?:THREE.WebGLRenderTarget;
   readonly canvas=document.createElement('canvas');
   readonly ready:Promise<unknown>;
 
@@ -101,10 +103,15 @@ export class Planets {
       }catch{this.renderer=undefined;}
     }
     this.canvas.hidden=!this.renderer;
-    // A low-energy studio reflection keeps leather and polymer panels distinct.
-    if(this.renderer){const environment=new RoomEnvironment();const pmrem=new THREE.PMREMGenerator(this.renderer);this.scene.environment=pmrem.fromScene(environment,.05).texture;this.scene.environmentIntensity=.19;environment.dispose();pmrem.dispose();}
-    this.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.lost=true;this.canvas.hidden=true;});
-    this.canvas.addEventListener('webglcontextrestored',()=>{this.lost=false;this.canvas.hidden=false;});
+    this.prepareEnvironment();
+    this.canvas.addEventListener('webglcontextlost',e=>{
+      e.preventDefault();this.lost=true;this.canvas.hidden=true;this.staticSurface=undefined;
+    });
+    this.canvas.addEventListener('webglcontextrestored',()=>{
+      // Unlike image maps, a GPU-generated reflection has no CPU-side pixels to re-upload.
+      this.prepareEnvironment();
+      this.lost=false;this.canvas.hidden=!this.renderer;
+    });
     this.ready=this.prepareModels();
     void floatingCoversReady.then(({images})=>images.forEach((image,i)=>{
         const texture=this.coverTexture(image);this.naturalMaps[i]=texture;
@@ -121,6 +128,16 @@ export class Planets {
         else{this.pendingCovers.set(i,texture);this.coverSwapAges[i]=0;}
       });
     });
+  }
+  private prepareEnvironment(){
+    if(!this.renderer)return;
+    const room=new RoomEnvironment(),pmrem=new THREE.PMREMGenerator(this.renderer);
+    try{
+      const map=pmrem.fromScene(room,.05);
+      this.studioMap?.dispose();
+      this.studioMap=map;this.scene.environment=map.texture;
+      this.scene.environmentIntensity=.19;
+    }finally{room.dispose();pmrem.dispose();}
   }
   private coverTexture(image:HTMLImageElement){
     const hit=this.coverTextures.get(image);if(hit){this.coverTextures.delete(image);this.coverTextures.set(image,hit);return hit;}
@@ -268,6 +285,7 @@ export class Planets {
       this.group.add(target);
     }
   }
+  needsHandoff(index:number){return this.index!==index&&this.surfaceMix>.0001;}
   canSelect(index:number){return !this.available||this.worlds.has(index);}
   select(index:number){
     const world=this.worlds.get(index);
@@ -342,7 +360,7 @@ export class Planets {
           }
         }});
         const autoClear=renderer.autoClear;renderer.autoClear=false;
-        try{renderer.setRenderTarget(null);renderer.render(warmScene,camera);}
+        try{renderer.setRenderTarget(null);renderer.render(warmScene,camera);this.staticSurface=undefined;}
         finally{states.forEach((state,m)=>Object.assign(m,state));renderer.autoClear=autoClear;renderer.setRenderTarget(previous);}
         target.removeFromParent();if(warmParticles){this.footballPoints.removeFromParent();this.particlesWarmed=true;}
       }
@@ -440,13 +458,30 @@ export class Planets {
     this.width=w;this.height=h;
     this.resizePending=true;
   }
-  render(x:number,y:number,radius:number,mix:number,dt:number,reduced:boolean,day:boolean,orbitMix:number,particles:ParticleFrame[],dragging=false){
+  render(x:number,y:number,radius:number,mix:number,dt:number,reduced:boolean,day:boolean,orbitMix:number,particles:ParticleFrame[]){
     const w=this.width,h=this.height;
-    if(this.resizePending){this.renderer?.setSize(w,h,false);this.resizePending=false;}
+    if(this.resizePending){
+      this.renderer?.setSize(w,h,false);this.resizePending=false;this.staticSurface=undefined;
+    }
     setCoverMotionBusy(!!this.footballTransition||this.pendingFootball||(orbitMix>.001&&orbitMix<.999));
-    this.orbitMix=orbitMix;this.surfaceMix=mix;
-    this.camera.left=-w/(2*radius);this.camera.right=w/(2*radius);this.camera.top=h/(2*radius);this.camera.bottom=-h/(2*radius);this.camera.updateProjectionMatrix();this.group.position.set((x-w/2)/radius,(h/2-y)/radius,0);this.group.visible=mix>0;this.group.scale.setScalar(1);this.canvas.style.opacity=String(mix);
+    this.orbitMix=orbitMix;
+    if(this.surfaceMix!==mix)this.canvas.style.opacity=String(mix);
+    this.surfaceMix=mix;
+    const halfW=w/(2*radius),halfH=h/(2*radius),cx=(x-w/2)/radius,cy=(h/2-y)/radius;
+    if(this.camera.right!==halfW||this.camera.top!==halfH){
+      this.camera.left=-halfW;this.camera.right=halfW;
+      this.camera.top=halfH;this.camera.bottom=-halfH;
+      this.camera.updateProjectionMatrix();this.staticSurface=undefined;
+    }
+    if(this.group.position.x!==cx||this.group.position.y!==cy)this.staticSurface=undefined;
+    this.group.position.set(cx,cy,0);this.group.visible=mix>0;
     if(!this.available)return;
+    // Only reuse a composited, completely still reduced-motion frame. Timers,
+    // cover swaps, DOM captions and all normal-motion scenes continue to tick.
+    const still=reduced&&mix===1&&orbitMix===0&&!this.footballTransition&&!this.pendingFootball&&!this.bursts.length;
+    const surface=still?(this.keepsake??this.focus?.root):undefined;
+    const reuse=!!surface&&surface===this.staticSurface&&this.daylight===Number(day);
+    this.staticSurface=surface;
     const completed=this.footballTransition?.tick(dt,radius,this.renderer!.getPixelRatio(),reduced);
     if(!reduced&&mix>0){
       if(this.mode==='planet'&&!this.footballTransition)this.worldTimes[this.index]+=dt;
@@ -458,7 +493,7 @@ export class Planets {
     this.ambient.intensity=.67+this.daylight*.19;
     this.light.intensity=2.29+this.daylight*.24;
     this.scene.environmentIntensity=.18+.10*this.daylight;
-    if(this.mode==='planet'&&!this.footballTransition)this.focus?.update(this.worldTimes[this.index],this.daylight,orbitMix);
+    if(!reuse&&mix>0&&this.mode==='planet'&&!this.footballTransition)this.focus?.update(this.worldTimes[this.index],this.daylight,orbitMix);
     const ball=this.mode==='football'?1:this.footballTransition?.landingMix??0;
     const glow=this.glow.material.uniforms;
     this.glow.position.set(this.group.position.x,this.group.position.y,-.06);
@@ -468,23 +503,10 @@ export class Planets {
     glow.solar.value=Number(this.index===9)*(1-ball);
     glow.day.value=this.daylight;
     glow.clock.value=this.clock;
-    const coverOpacity=this.coverSwapAges.map((age,i)=>{
-      if(orbitMix>.001)return 1;
-      age=this.coverSwapAges[i]=Math.min(1,age+dt);
-      const pending=this.pendingCovers.get(i);
-      if(pending&&age>=.3){this.naturalMaps[i]=pending;this.orbitSprites[i].material.map=pending;this.pendingCovers.delete(i);}
-      return age<.3?1-smooth(age/.3):smooth(Math.min(1,(age-.3)/.3));
-    });
-    // Leave room at both screen edges for the outermost cover. Preserve the
-    // orbit's front/back depths even when a phone needs a narrower ellipse.
-    const orbitWidth=Math.min(1.88,(w*.5-9)/(radius*1.13));
-    const coverScale=Math.min(.87,orbitWidth*.49,83/radius);
-    const count=this.orbitSprites.length,blend=smooth(orbitMix);
-    this.orbitSprites.forEach((sprite,i)=>{const p=particles[i],slot=portraitOrbit(i/count*Math.PI*2+this.orbitAngle);const orbital=this.orbitalPosition.set(slot.x*orbitWidth/2.15,slot.y*.94,slot.z).add(this.group.position);const natural=this.naturalPosition.set(((p?.x??x)-w/2)/radius,(h/2-(p?.y??y))/radius,-2);
-      // One persistent sprite on one continuous path, without fading to a duplicate.
-      sprite.position.copy(natural.lerp(orbital,blend));sprite.visible=i<count&&mix>.001&&((!!p?.visible&&!reduced)||orbitMix>.005);sprite.material.opacity=(coverOpacity[i]??1)*THREE.MathUtils.lerp(p?.visible?p.opacity:0,1,blend);sprite.userData.pop=Math.max(0,(sprite.userData.pop??0)-dt*1.8);const pop=1+Math.sin((sprite.userData.pop??0)*Math.PI)*.3;const size=THREE.MathUtils.lerp((p?.visible?p.size:0)/radius,slot.size*coverScale,blend);sprite.scale.setScalar(Math.max(.001,size)*pop);
-    });
-    for(const b of [...this.bursts]){
+    this.updateCovers(x,y,radius,mix,dt,reduced,orbitMix,particles);
+    // Removing expired sprites in reverse order avoids cloning the live array.
+    for(let i=this.bursts.length-1;i>=0;i--){
+      const b=this.bursts[i];
       b.age+=dt;if(b.age<0)continue;if(b.age>b.life){this.removeBurst(b);continue;}
       const t=THREE.MathUtils.clamp(b.age/b.life,0,1),travel=reduced?1:(1-Math.exp(-1.4*t))/(1-Math.exp(-1.4)),enter=reduced?1:smooth(Math.min(1,b.age/.12));
       b.sprite.position.copy(b.origin).addScaledVector(b.offset,travel);
@@ -499,7 +521,41 @@ export class Planets {
     this.footballPoints.material.uniforms.time.value=this.clock;
     // Keep the sprite and motion clocks continuous while the canvas is hidden.
     // Three.js updates world matrices as part of the visible draw.
-    if(mix>0)this.renderer!.render(this.scene,this.camera);
+    if(mix>0&&!reuse)this.renderer!.render(this.scene,this.camera);
+  }
+  private updateCovers(x:number,y:number,radius:number,mix:number,dt:number,reduced:boolean,orbitMix:number,particles:ParticleFrame[]){
+    const w=this.width,h=this.height,count=this.orbitSprites.length,blend=smooth(orbitMix);
+    // Leave room at both screen edges while retaining front/back depth.
+    const orbitWidth=Math.min(1.88,(w*.5-9)/(radius*1.13));
+    const coverScale=Math.min(.87,orbitWidth*.49,83/radius);
+    for(let i=0;i<count;i++){
+      const sprite=this.orbitSprites[i],p=particles[i];
+      let fade=1;
+      if(orbitMix<=.001&&this.coverSwapAges[i]<1){
+        const age=this.coverSwapAges[i]=Math.min(1,this.coverSwapAges[i]+dt);
+        const pending=this.pendingCovers.get(i);
+        if(pending&&age>=.3){
+          this.naturalMaps[i]=pending;sprite.material.map=pending;this.pendingCovers.delete(i);
+        }
+        fade=age<.3?1-smooth(age/.3):smooth(Math.min(1,(age-.3)/.3));
+      }
+      sprite.userData.pop=Math.max(0,(sprite.userData.pop??0)-dt*1.8);
+      sprite.visible=mix>.001&&((!!p?.visible&&!reduced)||orbitMix>.005);
+      if(!sprite.visible)continue;
+      // One persistent sprite. Ordinary floating covers never need the
+      // equal-arc lookup or trigonometry used to place a portrait on its orbit.
+      sprite.position.set(((p?.x??x)-w/2)/radius,(h/2-(p?.y??y))/radius,-2);
+      let size=(p?.visible?p.size:0)/radius;
+      if(blend>0){
+        const slot=portraitOrbit(i/count*Math.PI*2+this.orbitAngle,this.orbitSlot);
+        const orbital=this.orbitalPosition.set(slot.x*orbitWidth/2.15,slot.y*.94,slot.z).add(this.group.position);
+        sprite.position.lerp(orbital,blend);
+        size=THREE.MathUtils.lerp(size,slot.size*coverScale,blend);
+      }
+      sprite.material.opacity=fade*THREE.MathUtils.lerp(p?.visible?p.opacity:0,1,blend);
+      const pop=1+Math.sin(sprite.userData.pop*Math.PI)*.3;
+      sprite.scale.setScalar(Math.max(.001,size)*pop);
+    }
   }
   // User-requested cold objects bypass the housekeeping cooldown; active morphs never do.
   get objectUI(){

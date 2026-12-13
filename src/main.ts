@@ -89,7 +89,7 @@ function setActive(next:boolean){
   start.removeAttribute('aria-busy');
   // A fast second tap must not replace a still-visible outgoing surface.
   // Finish closing to the ring, stage the next body, then honor that tap.
-  if(changed&&next&&planets.diagnostics.index!==incoming&&planets.diagnostics.surfaceMix>.0001&&!reduced){queuedEntry=true;targetY=height;targetX=width/2;return;}
+  if(changed&&next&&planets.needsHandoff(incoming)&&!reduced){queuedEntry=true;targetY=height;targetX=width/2;return;}
   queuedEntry=false;
   if(changed&&next){planetIndex=incoming;hasEntered=true;planets.select(planetIndex);syncObject();}
   active=next;targetY=next?planetY(height):height;targetX=width/2;
@@ -137,6 +137,9 @@ function scenePose(){
   }
   return pose;
 }
+// Compare numeric inputs, not serialized CSS, so a settled greeting does not
+// reparse the same filters and transforms while the 3D world is still moving.
+const painted={prompt:NaN,active:false,rows:lines.map(()=>NaN),x:NaN,y:NaN,radius:NaN,textY:NaN};
 function updateDOM(){
   const pose=scenePose();
   const {progress,radius}=pose,opacity=clamp(progress/.3,0,1);
@@ -144,10 +147,26 @@ function updateDOM(){
   // On either leg reveal the greeting from the same spring, not a new intro.
   const entrance=entranceState(homeVisible()&&(!fromTree||reduced),entryAge,progress,reduced);
   if(toTree||fromTree)entrance.prompt=0;
-  start.style.opacity=String(entrance.prompt);start.style.visibility=entrance.prompt<=.001?'hidden':'visible';start.style.filter=`blur(${(1-entrance.prompt)*3}px)`;start.style.translate=`0 ${-(1-entrance.prompt)*5}px`;start.style.pointerEvents=active||entrance.prompt<.8?'none':'auto';
-  Object.assign(orb.style,{left:`${x}px`,top:`${y}px`,width:`${radius*2}px`,height:`${radius*2}px`});
-  greeting.style.top=`${textY}px`;greeting.style.opacity=String(opacity);
-  lines.forEach((line,i)=>{line.style.opacity=String(entrance.rows[i]);line.style.translate=`0 ${(1-entrance.rows[i])*7}px`;});
+  const {prompt,rows}=entrance;
+  if(painted.prompt!==prompt||painted.active!==active){
+    start.style.opacity=String(prompt);start.style.visibility=prompt<=.001?'hidden':'visible';
+    start.style.filter='blur(' + (1-prompt)*3 + 'px)';start.style.translate='0 ' + (-(1-prompt)*5) + 'px';
+    start.style.pointerEvents=active||prompt<.8?'none':'auto';
+    painted.prompt=prompt;painted.active=active;
+  }
+  if(painted.x!==x||painted.y!==y||painted.radius!==radius){
+    orb.style.left=caption.style.left=x+'px';orb.style.top=y+'px';
+    orb.style.width=orb.style.height=radius*2+'px';
+    caption.style.top=y+radius+17+'px';
+    painted.x=x;painted.y=y;painted.radius=radius;
+  }
+  if(painted.textY!==textY){greeting.style.top=textY+'px';painted.textY=textY;}
+  greeting.style.opacity=String(opacity);
+  for(let i=0;i<lines.length;i++){
+    if(painted.rows[i]===rows[i])continue;
+    lines[i].style.opacity=String(rows[i]);lines[i].style.translate='0 ' + (1-rows[i])*7 + 'px';
+    painted.rows[i]=rows[i];
+  }
   const pull=clamp((Math.max(y,dragging?targetY:y)-planetY(height))/(height*.18),0,1);
   const gap=footerY-textY-greetingFoot;
   const clearance=height<=650?clamp((gap-3)/11,0,1):clamp((gap-12)/28,0,1);
@@ -162,7 +181,7 @@ function updateDOM(){
   const label=captionSequence.update(active?objectUI.name:'',performance.now(),reduced);
   if(caption.textContent!==label.text)caption.textContent=label.text;
   if(likeButton.getAttribute('aria-busy')!==String(objectUI.busy))likeButton.setAttribute('aria-busy',String(objectUI.busy));
-  caption.style.left=`${x}px`;caption.style.top=`${y+radius+17}px`;caption.style.opacity=String(active?opacity*(1-pull)*label.opacity:0);
+  caption.style.opacity=String(active?opacity*(1-pull)*label.opacity:0);
   swipe.style.opacity=String(toTree||fromTree?0:clamp((y+radius-(height-200/2.75-30))/30,0,1)*.8);
   return pose;
 }
@@ -176,7 +195,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-reveal]').forEach(button=>bu
   if(button.dataset.reveal==='word'){wordUnlocked=open;wordStarted=performance.now();flipIndex=0;setWord(words[0]);}
 }));
 $('#theme-toggle').addEventListener('click',()=>{toggleTheme();});
-function syncObject(){const p=planets.diagnostics;lastObjectName=p.name;if(active)orb.setAttribute('aria-label',`${p.name}. Click to return to the transparent ring`);status.textContent=p.name;}
+function syncObject(){lastObjectName=planets.objectName;if(active)orb.setAttribute('aria-label',`${lastObjectName}. Click to return to the transparent ring`);status.textContent=lastObjectName;}
 likeButton.addEventListener('click',()=>{likeButton.setAttribute('aria-busy','true');planets.nextFootball(reduced);syncObject();});
 $('#celebrate').addEventListener('click',()=>planets.celebrate(0,reduced));
 for(const event of ['contextmenu','selectstart','dragstart','copy'])document.addEventListener(event,e=>e.preventDefault());
@@ -306,7 +325,7 @@ function tick(now:number){
     if(queuedEntry&&planets.canSelect(incoming))setActive(true);
   }
   scene.render({x,y,radius,active:homeVisible()&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day,planetMix,orbit:orbit&&homeVisible(),threeParticles:planets.available});
-  planets.render(x,y,radius,planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames,dragging);
+  planets.render(x,y,radius,planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames);
   if(lastObjectName!==planets.objectName)syncObject();
   if(docked){sceneFrame=0;aurora.mount();}
   else sceneFrame=requestAnimationFrame(tick);

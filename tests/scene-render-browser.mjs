@@ -63,6 +63,11 @@ try {
       return rect('orb').bottom<rect('greeting').top && rect('greeting').bottom<rect('social').top;
     });
     assert.ok(fits,'clearance at '+height+'px');
+    // Once the two warm-up passes and the entrance have settled, neither
+    // canvas needs to repaint a motionless planet on a static star field.
+    if(await page.evaluate(()=>wabi.planet.renderer==='threejs'&&wabi.planet.footballCache>=2)){
+      assert.deepEqual(await sample(),{sky:0,clear:0,bounds:0});
+    }
     await page.keyboard.press('Escape');
   }
   // A dated match ball must fit the resized layout together with its label.
