@@ -157,18 +157,24 @@ def exercise(browser, options):
     f.wait_for_selector('#aurora-signature', state='attached')
     p.wait_for_timeout(1150)
     assert f.locator('#aurora-dome > canvas#aurora-signature').count() == 1
-    ink = f.locator('#aurora-signature').evaluate("""el=>{
+    sig = f.locator('#aurora-signature')
+    measure_ink = """el=>{
       const {width:w,height:h}=el, data=el.getContext('2d').getImageData(0,0,w,h).data;
-      let gold=0,escaped=0;
+      let gold=0,escaped=0,top=0,bottom=-h;
       for(let i=0;i<data.length;i+=4) {
         if(data[i+3]<40)continue;
         const x=i/4%w-w/2,y=Math.floor(i/4/w)-h;
         if(Math.hypot(x,y)>h+1)escaped++;
-        if(data[i]>data[i+2]&&data[i]>175)gold++;
+        if(data[i]>data[i+2]&&data[i]>175){
+          gold++;
+          top=Math.min(top,y);
+          bottom=Math.max(bottom,y);
+        }
       }
-      return [el.ariaLabel||el.getAttribute('aria-label'),gold,escaped];
-    }""")
-    print('Signature label, gold pixels, pixels outside dome:', ink, flush=True)
+      return [el.ariaLabel||el.getAttribute('aria-label'),gold,escaped,-(top+bottom)/(2*h)];
+    }"""
+    ink = sig.evaluate(measure_ink)
+    print('Signature label, gold, escaped, height over radius:', ink, flush=True)
     assert ink[0] == '悦饼' and ink[1] > 100 and ink[2] == 0, ink
     shot('signed')
     gesture(cx, cy, -round(w*.17), before_move=625)
@@ -176,12 +182,11 @@ def exercise(browser, options):
     if live:
         p.wait_for_timeout(15000)
         shot('final')
-    # The name sits near the upper rim. Only the surrounding glass exits.
-    sign_y = h - round(.643 * r)
+    # Hit the painted text itself; the two signatures have distinct arcs.
+    sign_y = h - round(ink[3] * r)
     tap(cx, sign_y)
     p.wait_for_timeout(420)
     assert not f.is_detached()
-    sig = f.locator('#aurora-signature')
     assert sig.get_attribute('aria-label') == '悦饼'
     f.evaluate("""()=>{window.touchTimes=[];
       addEventListener('pointerdown',e=>touchTimes.push(e.timeStamp),true)}""")
@@ -191,6 +196,14 @@ def exercise(browser, options):
     f.wait_for_selector('#aurora-signature[aria-label="YUEB1NG"]', timeout=3500)
     p.wait_for_timeout(1100)
     shot('latin')
+    latin = sig.evaluate(measure_ink)
+    assert latin[0] == 'YUEB1NG' and latin[1] > 100 and latin[2] == 0, latin
+    latin_y = h - round(latin[3] * r)
+    tap(cx, latin_y)
+    tap(cx, latin_y)
+    f.wait_for_selector('#aurora-signature[aria-label="悦饼"]', timeout=3500)
+    p.keyboard.press('n')
+    f.wait_for_selector('#aurora-signature[aria-label="YUEB1NG"]', timeout=3500)
     assert set(f.locator('#aurora-dome').get_attribute('aria-keyshortcuts').split()) >= {'C', 'R', 'N'}
     p.keyboard.press('n')
     f.wait_for_selector('#aurora-signature[aria-label="悦饼"]', timeout=3500)
