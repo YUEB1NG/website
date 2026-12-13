@@ -5703,6 +5703,42 @@ function sampleHandLettering() {
   return { positions: Float32Array.from(points), aspect: width / height };
 }
 
+// These cues and the helix belong to the tree, not the camera. Replaying
+// just the tree or recovering from a lost context keeps the same trajectory.
+const FLIGHT_START = 2.65, FLIGHT_END = 5.65, ROUTE_END = 9.40;
+const WOOD_SET = 10.50, CREST_END = 11.65, STAR_IMPACT = 12.02;
+const FIRST_GRAIN = WOOD_SET - .44;
+// Enter the existing clock score on its gathering beat, not after a long
+// near-black lead-in. The rising thread is underway 400 ms after reveal.
+const SCORE_START = FLIGHT_START - .40;
+const flightProgress = t => Math.max(0, Math.min(1, (t - FLIGHT_START) / (FLIGHT_END - FLIGHT_START)));
+
+function sampleFlight(progress, lane, out = []) {
+  // A continuous rising axis, a broad first turn and a tighter, quicker
+  // turn at the crown. Keep the height of the smaller braids subordinate
+  // to the pitch of the helix so their tips never bob back to the roots.
+  const p = Math.max(0, Math.min(1, progress));
+  const tau = 2 * Math.PI;
+  const open = Math.min(1, p / .16);
+  const fan = open * open * (3 - 2 * open);
+  const radius = fan * (2.14 - .95 * p) * (1 - p ** 3);
+  const angle = tau * (1.82 * p + .43 * p * p) - .52;
+  const twist = angle * 1.68 + (lane % 4) * tau / 4 + Math.floor(lane / 4) * .32;
+  const thread = fan * (.13 + .17 * Math.sin(Math.PI * p)) * (.8 + .20 * Math.floor(lane / 4));
+  out[0] = radius * Math.sin(angle) + thread * Math.cos(twist);
+  out[1] = -3.55 + 7.31 * p + thread * .34 * Math.sin(twist);
+  out[2] = .22 + .78 * radius * Math.cos(angle) + thread * Math.sin(twist);
+  return out;
+}
+
+// Stagger the pen stroke, but let dim, loose flecks appear along the whole
+// arc first. Every fleck has its own tangent and radial offset from the ink.
+function inkCue(progress, seed, scatter, phase) {
+  const catchAt = FIRST_GRAIN + .92 + 1.76 * progress + .36 * seed;
+  const wakeAt = FIRST_GRAIN + .56 * progress + .63 * scatter;
+  return [wakeAt, catchAt - wakeAt, .13 + .66 * seed, 2 * Math.PI * phase];
+}
+
 function startCompatibleTree(canvas) {
   'use strict';
   const ctx = canvas.getContext('2d');
@@ -5741,18 +5777,24 @@ function startCompatibleTree(canvas) {
 
   function makeTree() {
     const points = [];
+    const launch = [0, 0, 0];
     const foliage = ["#47686b", "#668698", "#97b2b9", "#aebbd0", "#d5e2dc"];
     const lamps = ["#f3d4a2", "#95d6ed", "#df8b97"];
     function add(radius, angle, y, color, size, lane, glow = false) {
       const seed = random();
+      const rising = lane === 0 && seed < .52;
+      const rise = clamp01((7.73 * y - .42) / 7.31);
+      if (rising) sampleFlight(rise, points.length % 8, launch);
       points.push({
+        rising, fromX: launch[0] / 7.73, fromZ: launch[2] / 7.73,
         x: radius * Math.cos(angle), y, z: radius * Math.sin(angle) * .86,
         color, size, glow, seed, sweep: lane * TAU / 5 + .3 * seed,
         row: Math.min(dyeBands-1, Math.floor(dyeBands * clamp01((1-y)/.898))) + Math.floor(seed*3),
         tones: lane === 0 ? swatch(color, Math.round(y*24)) : null, trunk:lane === 4,
         weave: lane === 0 ? weave(color, radius, angle, y, seed) : null,
-        start: 4.7 + .58 * (1 - y) + .58 * seed,
-        duration: 1.12 + 1.65 * (1 - y) + .22 * seed
+        start: rising ? FLIGHT_START + (FLIGHT_END - FLIGHT_START) * rise
+          : FLIGHT_END + (ROUTE_END - FLIGHT_END) * (1 - y) + .19 * seed,
+        duration: .45 + .27 * (1 - y) + .16 * seed
       });
     }
 
@@ -5800,7 +5842,7 @@ function startCompatibleTree(canvas) {
 
   function drawTree(ctx, tree, t, project, scale, ink) {
     const turn = treeGesture.update();
-    if (t < 4.7) return;
+    if (t < FLIGHT_START) return;
     const cosine = Math.cos(turn), sine = Math.sin(turn);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
@@ -5810,17 +5852,18 @@ function startCompatibleTree(canvas) {
       let {x, y, z} = p;
       if (u < 1) {
         const arc = Math.sin(Math.PI * u);
-        const curl = p.sweep + 4.2 * u + 1.4 * y;
-        const spread = (.15 + .32 * (1 - y)) * arc;
-        x = u * x + Math.cos(curl) * spread;
-        z = u * z + Math.sin(curl) * spread;
-        y = 1.02 + u * (y - 1.02) + .11 * arc;
+        const curl = p.sweep + 1.17 * u + 4.2 * y;
+        const spread = (.016 + .16 * (1 - y)) * (1 - u);
+        const join = p.rising ? 1 - u : 0;
+        x = u * x + p.fromX * join + Math.cos(curl) * spread * (1 - join);
+        z = u * z + p.fromZ * join + Math.sin(curl) * spread * (1 - join);
+        y += (p.rising ? 0 : (1 - u) * .082) + .026 * arc;
       }
       const depth = z * cosine - x * sine;
       const at = project(x * cosine + z * sine, y, depth);
-      const width = Math.max(.65, scale * p.size);
+      const width = Math.max(.78, 1.16 * scale * p.size);
       const pulse = .79 + .21 * Math.sin(t * 1.8 + p.seed * 32);
-      const rootFade = p.trunk ? smooth(1, 8, ink - at.y) : 1;
+      const rootFade = p.trunk ? smooth(8, 16, ink - at.y) : 1;
       const dye = p.tones ? dyeRows[p.row] : 0, palette = Math.floor(dye);
       let alpha = Math.min(1, u * 6) * pulse * (.72 + .65 * depth) * rootFade;
       if (dye > palette) alpha = Math.min(1, alpha * (1 + dye - palette));
@@ -5871,15 +5914,18 @@ function startCompatibleTree(canvas) {
     }
     const {positions, aspect} = sampleHandLettering(), letters = [];
     for (let i=0; i<positions.length; i+=2) {
-      letters.push({x:290 + 460*(positions[i]-.5), y:54 + 460*(positions[i+1]-.5)/aspect, seed:random()});
+      const seed = random(), x = positions[i], y = positions[i+1];
+      const [start, duration, spread, phase] = inkCue(.35*x + .65*i/(positions.length-2),
+        seed, (seed*13.37)%1, (seed*51.73)%1);
+      letters.push({x, y, seed, start, duration, spread, phase});
     }
     const motes = Array.from({length: 340}, () => ({u: random(), v: random(), z: random()}));
     const halo = Array.from({length: 540}, () => ({angle: random() * TAU, drift: random()}));
-    return {veil, letters, motes, halo};
+    return {veil, letters, motes, halo, aspect};
   }
 
   function drawSky(ctx, sky, t, w, h, scale, top) {
-    const lit = smooth(9.8, 11.4, t);
+    const lit = smooth(STAR_IMPACT, STAR_IMPACT + 1.6, t);
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, w, h);
     ctx.save();
@@ -5912,7 +5958,7 @@ function startCompatibleTree(canvas) {
       ctx.globalAlpha = .09 + .36 * z * (.7 + .3 * Math.cos(t + u * 15));
       ctx.fillRect(x, y, .5 + z, .8 + 1.5*z);
     }
-    const age = (t - 9.8) / 2.1;
+    const age = (t - STAR_IMPACT) / 2.1;
     if (age > 0 && age < 1) {
       const radius = (1 - (1 - age) ** 2) * Math.max(w * .78, scale);
       ctx.fillStyle = '#c4eced';
@@ -5927,9 +5973,9 @@ function startCompatibleTree(canvas) {
     ctx.restore();
   }
 
-  function drawFinale(ctx, sky, t, w, h, scale, top, base, treeTime) {
-    if (treeTime < 9.65 && t <= 11) return;
-    const radius = Math.max(5, scale * .021), star = smooth(9.65, 10, treeTime);
+  function drawFinale(ctx, sky, t, w, h, scale, top, treeTime) {
+    if (treeTime < STAR_IMPACT-.15 && t <= FIRST_GRAIN) return;
+    const radius = Math.max(5, scale * .021), star = smooth(STAR_IMPACT-.15, STAR_IMPACT+.20, treeTime);
     ctx.save();
     ctx.globalAlpha = star;
     ctx.shadowColor = '#edd0a5';
@@ -5942,22 +5988,23 @@ function startCompatibleTree(canvas) {
     }
     ctx.fill();
     ctx.shadowBlur = 0;
-    const arc = treeArcLayout(w,h);
+    const arc = treeArcLayout(w,h,sky.aspect);
     const size = arc.width / 460;
     const midRadius = arc.radius + arc.gap + arc.height * .5;
-    if (t > 11) {
+    if (t > FIRST_GRAIN) {
       for (const dot of sky.letters) {
-        const p = smooth(11 + dot.x / 390 + dot.seed * .24, 12.4 + dot.x / 390 + dot.seed * .24, t);
-        if (!p) continue;
-        const flight = Math.sin(Math.PI * p), phase = dot.seed * TAU;
-        const fromX = base.x + scale * .23 * Math.cos(phase);
-        const fromY = base.y - TREE_DROP - scale * (.16 + .28 * dot.seed);
-        const angle = (dot.x - 290) * size / midRadius;
-        const radial = midRadius + (54 - dot.y) * size;
-        const x = (1 - p) * fromX + p * (.5*w + Math.sin(angle) * radial);
-        const y = (1 - p) * fromY + p * (h - Math.cos(angle) * radial) - flight * scale * .13;
-        ctx.globalAlpha = (.45 + .33 * Math.sin(t * 1.4 + phase) ** 2) * Math.min(1, 5*p);
-        const grain = Math.max(.8, size * (1.1 + dot.seed));
+        const age = t - dot.start;
+        if (age <= 0) continue;
+        const p = smooth(0, dot.duration, age), phase = dot.phase;
+        const turn = phase + 1.4 * p;
+        const drift = (1 - p) * dot.spread * arc.height;
+        const angle = ((dot.x - .5) * arc.width + drift * Math.cos(turn)) / midRadius;
+        const radial = midRadius + (.5-dot.y) * arc.height + drift * (.62 + .55 * Math.sin(turn));
+        const x = .5*w + Math.sin(angle) * radial;
+        const y = h - Math.cos(angle) * radial;
+        ctx.globalAlpha = (.45 + .33 * Math.sin(t * 1.4 + phase) ** 2)
+          * smooth(0, .42, age) * (.24 + .76 * p);
+        const grain = Math.max(.8, size * (1.1 + dot.seed) * (.65 + .35 * p));
         ctx.fillRect(x, y + .42 * Math.sin(t + phase), grain, grain);
       }
     }
@@ -5979,24 +6026,20 @@ function startCompatibleTree(canvas) {
   const tree = makeTree();
   const sky = makeSky();
   const colors = ['#a8caca', '#efc48d', '#a8c8ed', '#cf829b'];
-  const sparks = Array.from({length: 640}, (_, i) => ({
+  const sparks = Array.from({length: 1000}, (_, i) => ({
     lane: i % 8, lag: random(), drift: random() * TAU, size: 0.3 + random()
   }));
 
-  // Several smaller helices twist around the same sweeping S-curve.
-  function flight(p, lane) {
-    const spread = Math.pow(Math.max(0, Math.sin(Math.PI * p)), 0.82);
-    const turn = TAU * (2.55 * p - 0.035 * Math.sin(TAU * p));
-    const twist = turn * 1.65 + lane * TAU / 8;
-    return {
-      x: spread * (0.21 * Math.sin(turn) + 0.044 * Math.cos(twist)),
-      y: 0.06 + 0.96 * p + 0.018 * spread * Math.sin(twist),
-      z: spread * (0.15 * Math.cos(turn) + 0.049 * Math.sin(twist))
-    };
+  // One scratch vector for all render-time samples. Match the world-space
+  // helix to the CPU renderer's unit-height tree, from trunk to crown.
+  const flight = [0, 0, 0];
+  function projectFlight(project, p, lane, dx = 0, dy = 0, dz = 0) {
+    sampleFlight(p, lane, flight);
+    return project(flight[0] / 7.73 + dx, (flight[1]+3.97) / 7.73 + dy, flight[2] / 7.73 + dz);
   }
 
   function drawFootlight(t, base, scale, r) {
-    const light = smooth(5.25,8.1,t)*(1-smooth(9.8,11.4,t));
+    const light = smooth(8.48,WOOD_SET,t)*(1-smooth(STAR_IMPACT,STAR_IMPACT+1.6,t));
     if (light <= 0 || r <= 0) return;
     ctx.save();
     ctx.translate(base.x,base.y+r);
@@ -6019,31 +6062,32 @@ function startCompatibleTree(canvas) {
   }
 
   function drawFlight(t, project, scale, w, h, r) {
-    if (t > 5.35) return;
-    const p = clamp01((t - 1.35) / 3.55);
-    const release = smooth(1.1, 1.75, t);
-    const fade = 1 - smooth(4.84, 5.35, t);
+    if (t > FLIGHT_END + .5) return;
+    const p = flightProgress(t);
+    const release = smooth(FLIGHT_START-.91, FLIGHT_START+.18, t);
+    const fade = 1 - smooth(FLIGHT_END-.06, FLIGHT_END+.5, t);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const s of sparks) {
-      const tail = Math.min(p, .094) * s.lag;
-      const head = flight(p - tail, s.lane);
+      const tail = Math.min(p, .21) * s.lag;
       const orbit = s.drift + 1.3 * t;
-      const drift = (1 - release) * (0.025 + 0.22 * s.lag);
-      const fringe = (0.004 + 0.021 * s.lag) * release;
-      const x = head.x + drift * Math.sin(orbit) + fringe * Math.cos(orbit * 2);
-      const y = head.y + drift * 0.45 * Math.sin(orbit * 1.3) + fringe * Math.sin(orbit);
-      const point = project(x, y, head.z + drift * Math.cos(orbit));
-      const grain = (0.5 + 0.001 * scale) * s.size;
+      const drift = (1 - release) * (0.025 + 0.46 * s.lag);
+      const fringe = (0.004 + 0.015 * s.lag) * release;
+      const point = projectFlight(project, p - tail, s.lane,
+        drift * Math.sin(orbit) + fringe * Math.cos(orbit * 2),
+        drift * (.42 + .67 * Math.sin(orbit * 1.3)) + fringe * Math.sin(orbit),
+        drift * Math.cos(orbit));
+      const depth = 1 + .96 * point.depth;
+      const grain = (0.87 + 0.00145 * scale) * s.size * depth;
       ctx.fillStyle = colors[s.lane % 4];
       const gap = Math.hypot(point.x-w*.5,h-point.y)-r;
-      ctx.globalAlpha = fade * smooth(.04*r,.31*r,gap) * (0.12 + 0.7 * (1 - s.lag)) * (0.3 + 0.7 * release);
+      ctx.globalAlpha = Math.min(1, fade * smooth(.04*r,.31*r,gap) * (0.09 + 0.76 * (1 - s.lag))
+        * (0.31 + 0.69 * release) * depth);
       ctx.fillRect(point.x, point.y, grain, grain);
     }
     ctx.globalAlpha = fade * release;
     for (let lane = 0; lane < 8; lane++) {
-      const lead = flight(p, lane);
-      const point = project(lead.x, lead.y, lead.z);
+      const point = projectFlight(project, p, lane);
       ctx.shadowColor = ctx.fillStyle = colors[lane % 4];
       ctx.shadowBlur = 6;
       ctx.fillRect(point.x - 1, point.y - 1, 2, 2);
@@ -6051,10 +6095,10 @@ function startCompatibleTree(canvas) {
     ctx.restore();
   }
 
-  // A final current rises through the trunk and reaches the star at 9.8 seconds.
+  // A final current rises through the trunk and reaches the star.
   function drawCrest(t, project, scale) {
-    if (t < 8.65 || t > 10) return;
-    const head = clamp01((t - 8.65) / 1.15);
+    if (t < WOOD_SET || t > STAR_IMPACT+.2) return;
+    const head = clamp01((t - WOOD_SET) / (STAR_IMPACT - WOOD_SET));
     ctx.save();
     ctx.fillStyle = '#ffe0ad';
     for (const s of sparks.slice(0, 125)) {
@@ -6062,7 +6106,7 @@ function startCompatibleTree(canvas) {
       const radius = (1 - height) * (0.016 + 0.06 * s.lag);
       const turn = TAU * height * 2 + s.drift;
       const at = project(radius * Math.cos(turn), height, radius * Math.sin(turn));
-      ctx.globalAlpha = (1 - s.lag) * (1 - smooth(9.8, 10, t));
+      ctx.globalAlpha = (1 - s.lag) * (1 - smooth(STAR_IMPACT, STAR_IMPACT+.2, t));
       ctx.fillRect(at.x, at.y, Math.max(1, scale * .002), 1.5);
     }
     ctx.restore();
@@ -6075,36 +6119,35 @@ function startCompatibleTree(canvas) {
   function paint(stamp) {
     if (treeClock.paused || !canvas.clientWidth || !canvas.clientHeight) return;
     const now = treeClock.now(stamp);
-    const t = motion.matches ? 17 : treeClock.seconds(now);
-    const treeTime = actions.time(t, now, 1.25, 12);
+    const t = motion.matches ? 19 : SCORE_START + treeClock.seconds(now);
+    const treeTime = actions.time(t, now, FLIGHT_START, 14);
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    const arc = treeArcLayout(w,h);
-    const settle = smooth(3.25, 7.55, t);
-    const scale = Math.min(arc.treeBase * .85, w * 1.14) * (1.47 - 0.47 * settle);
-    const lead = flight(clamp01((t - 1.47) / 3.55), 0);
-    const follow = (1 - settle) * smooth(1.05, 1.95, t);
+    const arc = treeArcLayout(w,h,sky.aspect);
+    // Hold the silhouette in CSS pixels. Following the leading grain used to
+    // cancel most of the climb and made the tree resize as the words arrived.
+    const scale = Math.min(arc.treeBase * .85, w * 1.14);
     const centerX = w * .5;
-    const baseY = h * .61 * (1 - settle) + arc.treeBase * settle;
-    const yaw = -0.25 + 0.57 * smooth(1.1, 5.6, t) + 0.07 * Math.sin(t * 0.22);
+    const baseY = arc.treeBase;
+    const yaw = .32;
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     function project(x, y, z) {
       const depth = x * sin + z * cos;
       const lens = 1 / (1 - depth * 0.31);
       return {
-        x: centerX + (x * cos - z * sin - lead.x * follow * 0.67) * scale * lens,
-        y: TREE_DROP + baseY - (y - lead.y * follow * 0.81 - depth * 0.09) * scale * lens,
+        x: centerX + (x * cos - z * sin) * scale * lens,
+        y: TREE_DROP + baseY - (y - depth * 0.09) * scale * lens,
         depth
       };
     }
     const top = project(0, 1, 0), base = project(0, 0, 0);
-    actions.bounds(base.x, top.y, base.y, arc.top, treeTime >= 4.7);
+    actions.bounds(base.x, top.y, base.y, arc.top, treeTime >= FLIGHT_END);
     drawSky(ctx, sky, t, w, h, scale, top);
     drawFootlight(treeTime, base, scale, arc.radius);
-    drawTree(ctx, tree, treeTime, project, scale, arc.top + 32 * (1-smooth(11,12,t)));
+    drawTree(ctx, tree, treeTime, project, scale, arc.top + 32 * (1-smooth(FIRST_GRAIN-.30,FIRST_GRAIN+.55,t)));
     drawFlight(treeTime, project, scale, w, h, arc.radius);
     drawCrest(treeTime, project, scale);
     drawCompatiblePrism(ctx, w, h, arc.radius, motion.matches ? 0 : t);
-    drawFinale(ctx, sky, t, w, h, scale, top, base, treeTime);
+    drawFinale(ctx, sky, t, w, h, scale, top, treeTime);
     if (!motion.matches || actions.replaying) frame = requestAnimationFrame(paint);
   }
 
@@ -6353,7 +6396,7 @@ function createPrelude(scene) {
         alpha *= (.82+.58*smoothstep(0.,1.62,t))*(1.-smoothstep(3.10,4.90,t));
         tint = dustColor*(.77+.31*spark) + vec3(.045,.043,.033)*curve;
 
-        // Only grains that join the comet enter its tracking camera.
+        // Only grains that join the comet leave the close-up and enter the portrait.
         vec4 world = vec4(p,1.);
         gl_Position = mix(uOpeningClip*world, projectionMatrix*modelViewMatrix*world, converge);
         gl_Position.y -= converge * uTreeFrame.z * gl_Position.w;
@@ -6385,15 +6428,9 @@ function createPrelude(scene) {
 
 // 轨迹与时间线
 // The flying threads and their destinations sample the same twelve continuous curves.
-const FLIGHT_START = 2.65;
-const FLIGHT_END = 5.65;
-const ROUTE_END = 9.40;
 // The copper current reaches the ground before the last skirt of green settles.
 const WOOD_START = 8.48;
 const WOOD_TOUCH = 9.25;
-const WOOD_SET = 10.50;
-const CREST_END = 11.65;
-const STAR_IMPACT = 12.02;
 const STAR_POSITION = [0, 4.10, .14];
 const HALO_DURATION = 3.0;
 function skyWaveRadius(time) {
@@ -6404,23 +6441,7 @@ const LIGHT_COLORS = [0x8390aa, 0xc5a77d, 0x8daab9, 0xb37483];
 
 const clamp = x => Math.max(0, Math.min(1, x));
 const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
-const flightProgress = t => clamp((t - FLIGHT_START) / (FLIGHT_END - FLIGHT_START));
 const routeProgress = t => clamp((t - FLIGHT_END) / (ROUTE_END - FLIGHT_END));
-
-function sampleFlight(progress, lane, out = []) {
-  const p = clamp(progress);
-  const family = lane % 4;
-  const strand = Math.floor(lane / 4);
-  const turn = TAU * (2.48 * p - 0.075 * Math.sin(TAU * p) + 0.028 * Math.sin(2 * TAU * p));
-  const window = Math.sin(Math.PI * p) ** 0.76;
-  const azimuth = family * TAU / 4 + strand * 0.39 + TAU * (1.92 * p + 0.14 * Math.sin(p * Math.PI));
-  const spread = smooth(p / 0.19) * (0.18 + 0.32 * window + 0.18 * Math.sin(1.45 * TAU * p) ** 2) * (0.78 + 0.20 * strand);
-  out[0] = ((1.51 + 0.40 * Math.sin(1.35 * TAU * p + 0.4)) * window) * Math.sin(turn)
-    + spread * Math.cos(azimuth);
-  out[1] = -3.55 + 7.31 * p + spread * (0.59 * Math.sin(azimuth) + 0.12 * Math.cos(azimuth));
-  out[2] = 0.22 + window * (1.31 * Math.cos(turn) - 0.12) + spread * Math.sin(azimuth);
-  return out;
-}
 
 const crown = Array.from({ length: 12 }, (_, lane) => sampleFlight(1, lane));
 
@@ -6584,7 +6605,7 @@ const grainVertex = /* glsl */ `
     // Keep each rising knot close to its leader. Restore the full original
     // spacing gradually so the tree-building strands keep their own timing.
     float climb=1.-smoothstep(tip+.02,tip+2.3,uTime);
-    float lag=(aGroup.y-meander-scatter*(.185*dart-.035))*(1.-.66*climb);
+    float lag=(aGroup.y-meander-scatter*(.185*dart-.035))*(1.-.54*climb);
     float arrival=deposited ? start+aGroup.y : uTime-lag;
     float age=deposited ? uTime-arrival : max(lag,0.);
     float travelAt=clamp((arrival-start)/duration,0.,1.);
@@ -6599,7 +6620,7 @@ const grainVertex = /* glsl */ `
     float envelope=smoothstep(start-.01,start+.31,arrival);
     float onTree=smoothstep(tip-.05,tip+.55,arrival);
     float clumpWave=.5+.5*sin(arrival*4.3+phase+rate);
-    float width=mix(.19,.128,onTree)*(.72+.53*clumpWave);
+    float width=mix(.097,.128,onTree)*(.72+.53*clumpWave);
     float roll=phase+elapsed*rate*.74+travelAt*10.5;
     float cs=cos(roll), sn=sin(roll);
     vec2 initial=mat2(cs,sn,-sn,cs)*position.xy;
@@ -6636,14 +6657,14 @@ const grainVertex = /* glsl */ `
     }
     life *= smoothstep(start,start+.105,uTime) *
             (1.-smoothstep(finish+.25,finish+1.4,uTime));
-    // The mobile camera tracks much closer to the glass. Fade individual
-    // grains before the halo, rather than cutting an entire tail in half.
+    // Fade individual grains before the glass instead of clipping the trail.
     vec2 fromGlass=(gl_Position.xy/gl_Position.w+vec2(0.,1.))*.5*uPrism.xy;
     float clearance=length(fromGlass)-uPrism.z;
     float edge=smoothstep(.04,.31,clearance/max(uPrism.z,1.));
     float airborne=1.-smoothstep(tip-.05,tip+.58,arrival);
-    life*=mix(1.,edge*(1.-smoothstep(.31,.65,age)),airborne);
-    life*=1.-.18*climb;
+    life*=mix(1.,edge*(1.-smoothstep(.27,.75,age)),airborne);
+    float depthCue=clamp(world.z*.23,-.32,.32)*airborne;
+    life*=1.-.15*climb+depthCue;
     float facet=.83+.17*sin(elapsed*(2.3+rate)+phase+seed*21.);
     float head=1.-smoothstep(-.04,.22,age);
     float catchLight=pow(.5+.5*cos(elapsed*4.8+phase*1.4+seed*6.),12.)*eddy;
@@ -6655,7 +6676,7 @@ const grainVertex = /* glsl */ `
     vAngle=atan(tView.y,tView.x)+.55*stirring;
     float pixelScale=uBufferHeight*.5*projectionMatrix[1][1]/max(.001,gl_Position.w);
     float diameter=pixelScale*aCharacter.w*(deposited?.75:1.)*(1.+.34*catchLight);
-    gl_PointSize=clamp(diameter,1.08*uDpr,6.7*uDpr);
+    gl_PointSize=clamp(diameter*(1.+depthCue),1.08*uDpr,6.7*uDpr);
     if(vAlpha<.002) gl_Position=vec4(2.,2.,2.,1.);
   }`;
 
@@ -7074,7 +7095,7 @@ const crestShader = /* glsl */ `
 const stardustVertex = /* glsl */ `
   ${treeProjection}
   ${treePigment}
-  uniform float uTime, uProgress, uPixelRatio, uScreenHeight;
+  uniform float uTime, uPixelRatio, uScreenHeight;
   attribute vec4 aRoute, aStar, aWisp;
   attribute vec3 aFlow;
   attribute float aTraveler;
@@ -7083,7 +7104,7 @@ const stardustVertex = /* glsl */ `
   ${crestShader}
 
   void main() {
-    float age = (uProgress-aRoute.w)*${ROUTE_DURATION.toFixed(4)};
+    float age = uTime-aRoute.w;
     if (age<=0.) {
       gl_Position=vec4(2.,2.,2.,1.); gl_PointSize=1.;
       vColor=vec3(0.); vAlpha=0.; vKind=0.;
@@ -7176,23 +7197,31 @@ const stardustFragment = /* glsl */ `
 function makeStardust(stars,uniforms) {
   const positions=[], origins=[], flows=[], styles=[], wisps=[], travelers=[];
   const routeSteps=1024;
+  // Spin the silver filaments out of the rising helix. They stay anchored
+  // while the returning stream adds depth, lamps and ornaments. Both paths
+  // reuse the same point buffer and Bezier growth shader, no extra draw.
+  const helix=[0,4,8].map(lane => Array.from({length:routeSteps+1},(_,step) =>
+    sampleFlight(step/routeSteps,lane)));
   const routes=[0,4,8].map(lane => Array.from({length:routeSteps+1},(_,step) =>
     sampleRoute(lane,step/routeSteps,[0,0,0])));
   for (const [x,y,z,seed,kind,edge,shine,dx,dy,dz,phase,traveler] of stars) {
     const q=THREE.MathUtils.clamp(1-(y-FLOOR)/HEIGHT,0,1);
-    const step=Math.round(q*routeSteps);
+    const rising = kind === 3 || (kind !== 2 && (seed * 9.71) % 1 < .43);
+    const paths = rising ? helix : routes;
+    const step = Math.round((rising ? 1-q : q)*routeSteps);
+    const birth = rising ? FLIGHT_START+(FLIGHT_END-FLIGHT_START)*step/routeSteps : arrival(step/routeSteps);
     let nearest=0, minDistance=Infinity;
-    for (let lane=0; lane<routes.length; lane++) {
-      const p=routes[lane][step];
+    for (let lane=0; lane<paths.length; lane++) {
+      const p=paths[lane][step];
       const distance=(x-p[0])**2+(y-p[1])**2+(z-p[2])**2;
       if (distance<minDistance) { nearest=lane; minDistance=distance; }
     }
-    const route=routes[nearest];
+    const route=paths[nearest];
     const before=route[Math.max(0,step-1)], after=route[Math.min(routeSteps,step+1)];
     const fx=after[0]-before[0], fy=after[1]-before[1], fz=after[2]-before[2];
     const norm=Math.hypot(fx,fy,fz)||1;
     positions.push(x,y,z);
-    origins.push(...route[step],step/routeSteps);
+    origins.push(...route[step],birth);
     flows.push(fx/norm,fy/norm,fz/norm);
     styles.push(seed,kind,edge,shine);
     wisps.push(dx,dy,dz,phase); travelers.push(traveler);
@@ -7275,7 +7304,7 @@ function createPine(scene) {
   const random=seededRandom(0x17e8ccaa);
   const {stars,lights,twigTips}=scatterCrown(random,window.innerWidth<700);
   const uniforms={
-    uTime:{value:0},uProgress:{value:0},uPixelRatio:{value:1},uScreenHeight:{value:800},
+    uTime:{value:0},uPixelRatio:{value:1},uScreenHeight:{value:800},
     uTreeFrame:treeFrame,uDyeRows:{value:dyeRows},
     uTones:{value:TREE_PALETTES.slice(1).flat().map(rgb=>new THREE.Vector3(...rgb))}
   };
@@ -7295,8 +7324,7 @@ function createPine(scene) {
     update(time,pixelRatio) {
       uniforms.uTime.value=time;
       uniforms.uPixelRatio.value=pixelRatio;
-      uniforms.uProgress.value=routeProgress(time) + Math.max(0,time-ROUTE_END)/ROUTE_DURATION;
-      tree.visible=time>=FLIGHT_END;
+      tree.visible=time>=FLIGHT_START;
       dew.visible=time>=FLIGHT_END+0.68;
     },
   };
@@ -8224,19 +8252,10 @@ function sampleLettering(face = 'avenir') {
 }
 
 // 题字粒子
-const FIRST_GRAIN = STAR_IMPACT + 2.35;
-
-// Three sections of the gold garland shed their grains in turn. On a phone
-// the message sits below the tree, so the sources move to its lower branches.
-const sideSources = [.215, .239, .482];
-const lowerSources = [.755, .900, .966];
-
 function makeLetters(targets, handwritten) {
   const anchorCount = targets.length / 2;
   const count = anchorCount + Math.floor(anchorCount * .16);
-  const glyphs = new Float32Array(count * 2);
-  const branches = new Float32Array(count * 3);
-  const lowerBranches = new Float32Array(count * 3);
+  const glyphs = new Float32Array(count * 3);
   const timing = new Float32Array(count * 4);
   const sparkle = new Float32Array(count * 4);
   const random = seededRandom(0x62656c6c);
@@ -8245,22 +8264,12 @@ function makeLetters(targets, handwritten) {
     const isDust = i >= anchorCount;
     const anchor = isDust ? Math.floor(random() * anchorCount) : i;
     const x = targets[2*anchor];
-    glyphs.set([x, targets[2*anchor + 1]], 2*i);
-    const stream = Math.floor(3*random());
-    const drift = (random()-.5)*.022;
-    const lane = 1 + 4*stream;
-    branches.set(sampleRoute(lane, sideSources[stream]+drift), 3*i);
-    lowerBranches.set(sampleRoute(lane, lowerSources[stream]+drift), 3*i);
-    const strokeProgress = handwritten ? .35*x + .65*anchor/(anchorCount-1) : x;
-    const departure = FIRST_GRAIN + 2.03*strokeProgress + .26*random();
-    const duration = .83 + .20*x + .28*random();
-    timing.set([departure, duration, stream, random()], 4*i);
+    glyphs.set([x, targets[2*anchor + 1], 0], 3*i);
+    const progress = handwritten ? .35*x + .65*anchor/Math.max(1,anchorCount-1) : x;
+    timing.set(inkCue(progress,random(),random(),random()), 4*i);
     sparkle.set([random(), random(), random(), Number(isDust)], 4*i);
   }
-  return pointGeometry(branches, {
-    lowerBranch: [lowerBranches, 3], glyph: [glyphs, 2], event: [timing, 4],
-    sparkle: [sparkle, 4]
-  });
+  return pointGeometry(glyphs, {event: [timing, 4], sparkle: [sparkle, 4]});
 }
 
 function makeNightPocket(uniforms) {
@@ -8304,7 +8313,7 @@ function createLettering(scene, face) {
   const shape = handwritten ? sampleHandLettering() : sampleLettering(face);
   const geometry = makeLetters(shape.positions, handwritten);
   const uniforms = {
-    uTime: {value: 0}, uDpr: {value: 1}, uBelow: {value: 0}, uGrainSize: {value: 1},
+    uTime: {value: 0}, uDpr: {value: 1}, uGrainSize: {value: 1},
     uViewport: {value: new THREE.Vector2(1,1)}, uBounds: {value: new THREE.Vector4()},
     uArcRadius: {value: 1},
   };
@@ -8312,12 +8321,10 @@ function createLettering(scene, face) {
     // Intersecting grains keep their own brightness inside heavy downstrokes.
     uniforms, transparent: true, depthTest: false, depthWrite: false,
     vertexShader: `
-      uniform float uTime, uDpr, uBelow, uGrainSize, uArcRadius;
+      uniform float uTime, uDpr, uGrainSize, uArcRadius;
       uniform vec2 uViewport;
       uniform vec4 uBounds;
-      attribute vec3 lowerBranch;
       attribute vec4 sparkle;
-      attribute vec2 glyph;
       attribute vec4 event;
       varying vec3 tint;
       varying float intensity;
@@ -8332,29 +8339,14 @@ function createLettering(scene, face) {
         }
         float travel = clamp(age/event.y,0.,1.);
         float p = travel*travel*(3.-2.*travel);
-        float airborne = sin(3.14159265*p);
-        vec3 branch = mix(position, lowerBranch, uBelow);
-        vec4 origin = projectionMatrix * modelViewMatrix * vec4(branch, 1.);
-        vec2 source = (origin.xy/origin.w * vec2(.5,-.5) + .5) * uViewport;
-        // Wrap each sampled grain, not just the letter centres: continuous
-        // script keeps its joins, rotating with the tangent of the prism.
-        float angle = (glyph.x - .5) * uBounds.z / uArcRadius;
-        float radial = uArcRadius + (.5 - glyph.y) * uBounds.w;
-        vec2 target = vec2(.5*uViewport.x, uViewport.y) + vec2(sin(angle),-cos(angle))*radial;
-
-        vec2 route = target-source;
-        vec2 along = normalize(route+vec2(.001,.001));
-        vec2 across = vec2(along.y,-along.x);
-        float bend = clamp(length(route)*.27,22.,92.);
-        float phase = event.w*6.2831853;
-        float channel = event.z-1.;
-        vec2 pen = mix(source,target,p);
-        // A shared arc holds a stream together; independent curls loosen its
-        // middle and die away just as the particles reach the letter strokes.
-        float arc = (.72+.24*channel)*(1.-1.43*p) + channel*.20;
-        float curl = sin(p*8.+phase)*(.035+.10*sparkle.z);
-        pen += across * bend * airborne * (arc+curl);
-        pen += along * airborne * (sparkle.x-.5)*bend*.19;
+        // A soft band of dust curls into the local handwriting. The moving
+        // grains already follow the dome and never share an emitter.
+        float phase = event.w;
+        float turn = phase + 1.4*p;
+        float drift = (1.-p) * event.z * uBounds.w;
+        float angle = ((position.x-.5)*uBounds.z + drift*cos(turn)) / uArcRadius;
+        float radial = uArcRadius + (.5-position.y)*uBounds.w + drift*(.62+.55*sin(turn));
+        vec2 pen = vec2(.5*uViewport.x, uViewport.y) + vec2(sin(angle),-cos(angle))*radial;
 
         // Most grains hold the pen stroke. A second, lighter set breathes
         // away from it, so the word stays legible throughout the drift.
@@ -8376,7 +8368,7 @@ function createLettering(scene, face) {
         tint = mix(vec3(.80,.49,.25),vec3(1.20,1.09,.87),.30+.70*sparkle.y);
         tint *= .83+.27*sparkle.x+rare*(.33+.85*twinkle)+.23*landing;
         float glimmer = .58+.26*sparkle.y+.16*twinkle;
-        intensity = smoothstep(0.,.16,age) * mix(.72,glimmer,settle);
+        intensity = smoothstep(0.,.42,age) * mix(.20,glimmer,p);
         intensity *= mix(1.,.68-.25*driftCycle,dust*settle);
         float nib = (1.15+1.02*sparkle.x)*(1.+rare*.32*twinkle);
         float diameter = mix(1.3+.62*sparkle.z, uGrainSize*nib,p);
@@ -8404,7 +8396,6 @@ function createLettering(scene, face) {
       uniforms.uViewport.value.set(width,height);
       uniforms.uBounds.value.set((width-arc.width)/2,arc.top,arc.width,arc.height);
       uniforms.uArcRadius.value = arc.radius + arc.gap + arc.height*.5;
-      uniforms.uBelow.value = 1;
       uniforms.uGrainSize.value = THREE.MathUtils.clamp(arc.width/305,.84,1.65);
       return arc;
     },
@@ -8436,8 +8427,8 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(35, 1, .1, 140);
-// The dolly follows the ascending thread, not the entire sky. Freeze both
-// views at layout time; the particles themselves keep their own clocks.
+// Keep the foreground dust close and the full rise framed over the glass.
+// The sky uses the same fixed portrait projection on every replay.
 const openingClip = {value:camera.projectionMatrix.clone()};
 const skyClip = {value:camera.projectionMatrix.clone()};
 const composer = new EffectComposer(renderer);
@@ -8469,10 +8460,8 @@ const aurora = createAurora(scene);
 const worldLayers = [spindrift, prelude, aurora, lettering].filter(Boolean);
 const boundsTip = new THREE.Vector3(), boundsFoot = new THREE.Vector3();
 const actions = treeActions(motionPreference, refreshMotion);
-const mix = THREE.MathUtils.lerp;
 const ease = (a, b, t) => THREE.MathUtils.smoothstep(t, a, b);
 const focus = new THREE.Vector3();
-const lead = [0, 0, 0];
 let pixelHeight = 1, inkHeight = 0;
 let aspect = 1;
 let finalHeight = 10;
@@ -8480,7 +8469,7 @@ let finalX = 0;
 let finalY = 0;
 let lost = false, stopBackup;
 let animationFrame;
-const settledTime = 19;
+const settledTime = 19 - SCORE_START;
 
 
 function resize() {
@@ -8498,10 +8487,10 @@ function resize() {
   finalY = .32 - .5 * finalHeight * (1 - portraitSpace / height);
   // The opening dust keeps its original close-up; distant lights use the
   // final portrait framing. No extra render pass or per-frame camera.
-  frameCamera(0);
+  frameCamera(Math.max(5.82, 3.7 / aspect), -.28, -2.62, -.19, .045, 35);
   camera.updateMatrixWorld();
   openingClip.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  frameCamera(settledTime);
+  frameCamera(finalHeight, finalX, finalY, .03, .07, 20);
   camera.updateMatrixWorld();
   skyClip.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   spindrift?.resize(width, height, finalHeight, finalX, finalY);
@@ -8512,62 +8501,41 @@ function resize() {
   if (motionPreference.matches) renderFrame(settledTime);
 }
 
-// A slow dolly across the night dust precedes the close tracking shot. A
-// longer portrait lens gradually compresses the last, fully grown silhouette.
-function frameCamera(t) {
-  const openingHeight = Math.max(5.82, 3.7 / aspect);
-  const inhale = ease(.35,2.70,t);
-  const track = ease(2.50,3.35,t);
-  const widen = ease(3.98,5.95,t);
-  const portrait = ease(5.53,9.56,t);
-  sampleFlight(flightProgress(t - .11), 0, lead);
-  const close = mix(openingHeight,Math.max(4.38,3.42/aspect),inhale);
-  let height = mix(close, Math.max(4.45,4.05/aspect), track);
-  height = mix(mix(height,Math.max(8.43,5.18/aspect),widen),finalHeight,portrait);
-  const trackedX = mix(-.28+.35*inhale, .56*lead[0],track);
-  const trackedY = mix(-2.62-.49*inhale, lead[1]+.025,track);
-  const skyBeat = ease(11.32,12.65,t)*(1-ease(14.4,16.45,t));
-  height *= 1.+.035*skyBeat;
-  const x = mix(mix(trackedX,.06,widen),finalX,portrait);
-  const y = mix(mix(trackedY,1.47,widen),finalY,portrait)+.14*skyBeat;
-  const yaw = -.19 + .23*inhale + .14*ease(2.65,4.07,t) - .31*ease(4.05,6.72,t)
-    + .16*ease(6.7,10.6,t) + .036*Math.sin(Math.max(0,t-CREST_END)*.18);
-  const pitch = .045+.04*inhale-.05*track+.035*portrait;
-  const roll = -.027*Math.sin(flightProgress(t)*Math.PI*2)*track*(1-widen);
-  camera.fov = mix(35,20,portrait);
+// The helix itself now crosses the tree's full projected height. Hold that
+// projection while the star and handwriting settle: no late lens breathing.
+function frameCamera(height, x, y, yaw, pitch, fov) {
+  camera.fov = fov;
   camera.aspect = aspect;
   const distance = height/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2)));
   focus.set(x,y,0);
   camera.position.set(x + distance*Math.sin(yaw)*Math.cos(pitch),
     y + distance*Math.sin(pitch),distance*Math.cos(yaw)*Math.cos(pitch));
-  camera.up.set(Math.sin(roll),Math.cos(roll),0);
+  camera.up.set(0,1,0);
   camera.lookAt(focus);
   camera.updateProjectionMatrix();
-  return height;
 }
 
-function renderFrame(t, now = treeClock.now()) {
+function renderFrame(seconds, now = treeClock.now()) {
+  const t = SCORE_START + seconds;
   if (lost || treeClock.paused || renderer.getContext().isContextLost()) return;
   const treeTime = actions.time(t, now, FLIGHT_START, 14);
   treeFrame.value.w = inkHeight - 32 * (1 - ease(FIRST_GRAIN-.30,FIRST_GRAIN+.55,t));
-  // Do not swing the camera-tracked ascent. Once it reaches the tip, the
-  // comet traces the garland in the same local coordinates as the lamps.
+  // Once the comet reaches the tip it traces the garland in tree space.
   evergreen.rotation.y = treeGesture.update() * ease(FLIGHT_END - .38, FLIGHT_END, treeTime);
   const ratio = renderer.getPixelRatio();
-  const viewHeight = frameCamera(t);
   for (const layer of worldLayers) layer.update(t, ratio);
   atmosphere.update(t, ratio, treeTime);
   comet.update(treeTime, ratio);
   pine.update(treeTime, ratio);
   trunk.update(treeTime, ratio);
   summit.update(treeTime, ratio, t);
-  ornaments.update(treeTime, ratio, pixelHeight, viewHeight);
+  ornaments.update(treeTime, ratio, pixelHeight, finalHeight);
   const passingLight = ease(WOOD_SET-.08,WOOD_SET+.25,t) * (1-ease(CREST_END,CREST_END+.5,t));
   bloom.strength = .16 + .09*ease(2.45,3.5,t) + .065*ease(6.8,9.5,t) + .055*passingLight;
   renderer.toneMappingExposure = 1.04;
   composer.render();
   prism.draw(motionPreference.matches ? 0 : t);
-  // Reuse the camera that actually drew the frame, even during the dolly.
+  // Hit-testing uses the same portrait projection as the tree.
   boundsTip.fromArray(STAR_POSITION).project(camera);
   boundsFoot.set(0,GROUND,0).project(camera);
   const {x:w, y:h} = treeFrame.value;
