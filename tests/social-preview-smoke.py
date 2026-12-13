@@ -34,10 +34,11 @@ for label,agent in agents.items():
   assert response.status==200
   assert response.headers.get_content_type()=='text/html'
   html=response.read().decode('utf-8')
- with get('/share') as response:
-  assert response.status==200 and response.url==base+'/share'
-  assert response.headers.get_content_type()=='text/html'
-  assert response.read().decode('utf-8')==html, 'Share entry differs from the homepage'
+ for entry in ('/share','/share/'):
+  with get(entry) as response:
+   assert response.status==200 and response.url==base+entry
+   assert response.headers.get_content_type()=='text/html'
+   assert response.read().decode('utf-8')==html, 'Share entry differs from the homepage'
  h=Head();h.feed(html)
  assert h.title_text=='YUEB1NG'
  assert h.links['canonical']=='https://yueb1ng.com/'
@@ -50,8 +51,8 @@ for label,agent in agents.items():
  assert h.meta['og:description']==h.meta['description']==h.meta['twitter:description']
  assert h.meta['description']==['Hi There. I’m YUEB1NG · 悦饼. Learn, build and share.'], 'Unexpected link preview text'
  assert h.meta['og:image']==[
-  'https://yueb1ng.com/social/yueb1ng-card-v3.png',
-  'https://yueb1ng.com/social/yueb1ng-square-v2.png',
+  'https://yueb1ng.com/social/yueb1ng-card-v4.png',
+  'https://yueb1ng.com/social/yueb1ng-square-v3.png',
  ]
  assert h.meta['og:image:secure_url']==h.meta['og:image']
  assert h.meta['og:image:type']==['image/png','image/png']
@@ -81,7 +82,7 @@ for label,agent in agents.items():
   robots=r.read().decode()
   assert 'Allow: /' in robots and 'Disallow: /' not in robots
  results.append({'crawler':label,'rawHtml':True,'images':images})
- print('PASS',label,'/ and /share raw metadata, GET/HEAD images, PNG dimensions, robots')
+ print('PASS',label,'/, /share and /share/ raw metadata, GET/HEAD images, PNG dimensions, robots')
 root=Path(__file__).resolve().parents[1]
 (root/'artifacts').mkdir(exist_ok=True)
 out=root/'artifacts'/('social-preview-'+urlsplit(base).netloc.replace(':','-')+'.json')

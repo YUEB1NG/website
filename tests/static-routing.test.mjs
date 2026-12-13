@@ -34,6 +34,8 @@ test('malformed paths are rejected and recovery links do not echo the URL',async
 });
 test('current and legacy share images and sitemap use explicit content types with HEAD support',async()=>{
  for(const [path,type] of [
+  ['/social/yueb1ng-card-v4.png','image/png'],
+  ['/social/yueb1ng-square-v3.png','image/png'],
   ['/social/yueb1ng-card-v3.png','image/png'],
   ['/social/yueb1ng-square-v2.png','image/png'],
   ['/social/yueb1ng-card-v2.png','image/png'],

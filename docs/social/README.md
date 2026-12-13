@@ -3,8 +3,21 @@
 The initial HTML carries Open Graph and X/Twitter metadata without JavaScript.
 The two same-origin images require neither authentication nor a client SDK:
 
-- `public/social/yueb1ng-card-v3.png` (1200 × 630) is the primary Open Graph image and X large card.
-- `public/social/yueb1ng-square-v2.png` (480 × 480) is the secondary Open Graph image and `image_src` fallback.
+- `public/social/yueb1ng-card-v4.png` (1200 × 630) is the primary Open Graph image and X large card.
+- `public/social/yueb1ng-square-v3.png` (480 × 480) is the secondary Open Graph image and `image_src` fallback.
+
+Both images are composed for a centred subject. Some clients extract a
+square from the first image even when a separate square is available. For
+the 1200 × 630 card, keep the portrait and all lettering inside the middle
+630 × 630 (x = 285 through 914). Check both the native crop and a small
+thumbnail before release. With ImageMagick:
+
+```sh
+magick public/social/yueb1ng-card-v4.png -gravity center -crop 630x630+0+0 +repage -resize 177x177 preview.png
+```
+
+The HTML, Open Graph and X descriptions all end at “Learn, build and share.”
+The visible page copy is independent of the preview.
 
 The square v1 image remains the touch icon and PNG favicon. Keep all legacy
 artwork available for previously shared links. These images are share artwork,
@@ -22,7 +35,7 @@ A real WeChat share is needed to confirm that client's fallback behavior.
 Already-shared URLs may retain platform-controlled cached previews.
 
 Run: python tests/social-preview-smoke.py https://yueb1ng.com
-This checks raw HTML at `/` and `/share`, image formats/dimensions, crawler access and robots.txt;
+This checks raw HTML at `/`, `/share` and `/share/`, image formats/dimensions, crawler access and robots.txt;
 it does not publish a post or assert a platform has refreshed its cache.
 
 ## X card refresh entry (2026-10-30)
