@@ -5028,7 +5028,7 @@ const TREE_DROP = 29;
 // Linear-light stops, sampled either along the tree or around each bough.
 // Keep the natural brightness of each grain, with darker fir and berries.
 const FIR_PALETTE = 6;
-const isWoven = index => index === 3 || index === 4 || index === 7;
+const isWoven = index => index === 3 || index === 4;
 const TREE_PALETTES = [
   null, // Untouched silver
   [[1.85,.58,.88], [1.98,.56,.91], [1.82,.65,1.04], [1.76,.73,1.14]], // Sakura
@@ -5036,8 +5036,7 @@ const TREE_PALETTES = [
   [[.75,.49,2.60], [1.16,.54,2.30], [2.03,.54,1.21], [2.18,.63,.90]], // Rose + violet
   [[.35,.88,2.04], [.34,1.08,1.74], [.38,1.36,1.21], [.63,1.32,1.14]], // Glacier + mint
   [[1.94,.79,.31], [1.83,.85,.43], [1.61,.99,.62], [1.47,1.08,.81]], // Champagne
-  [[.17,.69,.44], [.25,.86,.53], [.31,.91,.59], [.46,.97,.72]], // Frosted fir
-  [[.42,.94,2.41], [.31,1.33,.84], [2.14,.67,.49], [1.27,.49,2.54]] // Aurora
+  [[.17,.69,.44], [.25,.86,.53], [.31,.91,.59], [.46,.97,.72]] // Frosted fir
 ].map(stops => stops && stops.map(([r,g,b]) => {
   // Take a little chroma out without brightening the tree. Use identical
   // linear-light tints on the GPU and in the precomputed fallback swatches.
