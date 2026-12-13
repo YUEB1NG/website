@@ -9,6 +9,7 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
   const background=native?null:document.getElementById('wabi');
   const isOpen=()=>dialog.hasAttribute('open');
   let frame:HTMLIFrameElement|undefined;
+  let painted=false;
   let timer:number|undefined;
   let watchdog:{pause():void;resume():void}|undefined;
   function clearTimer(){
@@ -26,6 +27,8 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
 
   function finish(){
     clearTimer();
+    dialog.removeAttribute('aria-busy');
+    status.textContent='';
     frame?.remove();
     frame=undefined;
     // A key-initiated showModal() can otherwise leave :focus-visible stuck
@@ -59,7 +62,8 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
 
   function failed(){
     clearTimer();
-    status.textContent='Unable to open the tree. Returning…';
+    status.classList.remove('sr-only');
+    status.textContent='暂时无法显示圣诞树，即将返回。';
     dialog.removeAttribute('aria-busy');
     frame?.remove();
     frame=undefined;
@@ -85,18 +89,27 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
       dialog.focus({preventScroll:true});
     }
     travel(true);
-  }
-
-  // Called from the existing spring's last frame, not an estimated timeout.
-  function mount(){
-    if(!isOpen()||leaving||frame)return;
+    // Start the network leg on intent, never on the homepage or on hover.
+    // Parsing can overlap the descent. The two WebGL renderers should not.
     dialog.setAttribute('aria-busy','true');
-    status.textContent='Loading the tree…';
+    status.classList.add('sr-only');
+    status.textContent='正在进入圣诞树';
+    painted=false;
     frame=document.createElement('iframe');
     frame.id='aurora-frame';
     frame.title='Aurora Christmas tree';
     frame.tabIndex=-1;
+    frame.setAttribute('data-approaching','');
     frame.src=treeURL;
+    dialog.append(frame);
+  }
+
+  // The prism and the incoming scene must agree on the same physical arc.
+  // Start the watchdog only after landing, as in the previous serial path.
+  function dock(){
+    if(!frame||leaving||!frame.hasAttribute('data-approaching'))return;
+    frame.removeAttribute('data-approaching');
+    if(painted){reveal();return;}
     const child=frame;
     let remaining=15_000,deadline=0,running=false,grace=false;
     const waiting=()=>frame===child&&!leaving&&!child.classList.contains('ready');
@@ -125,7 +138,21 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
       }
     };
     resume();
-    dialog.append(child);
+  }
+
+  function reveal(){
+    if(!frame||frame.hasAttribute('data-approaching')||frame.classList.contains('ready'))return;
+    clearTimer();
+    dialog.removeAttribute('aria-busy');
+    status.textContent='';
+    frame.removeAttribute('tabindex');
+    frame.classList.add('ready');
+    frame.contentDocument?.addEventListener('pointerdown',()=>{modality='pointer';},true);
+    frame.contentDocument?.addEventListener('keydown',()=>{modality='keyboard';},true);
+    // A new frame defaults to keyboard modality even after a pointer tap.
+    const dome=frame.contentDocument?.getElementById('aurora-dome');
+    dome?.classList.toggle('from-pointer',pointerEntry);
+    dome?.focus({preventScroll:true});
   }
 
   trigger.addEventListener('click',open);
@@ -142,21 +169,12 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
     if(leaving||!frame||event.source!==frame.contentWindow||event.origin!==location.origin)return;
     switch(event.data?.type){
       case 'aurora:ready':
-        clearTimer();
-        dialog.removeAttribute('aria-busy');
-        status.textContent='';
-        frame.removeAttribute('tabindex');
-        frame.classList.add('ready');
-        frame.contentDocument?.addEventListener('pointerdown',()=>{modality='pointer';},true);
-        frame.contentDocument?.addEventListener('keydown',()=>{modality='keyboard';},true);
-        // A new frame defaults to keyboard modality even after a pointer tap.
-        const dome=frame.contentDocument?.getElementById('aurora-dome');
-        dome?.classList.toggle('from-pointer',pointerEntry);
-        dome?.focus({preventScroll:true});
+        painted=true;
+        reveal();
         break;
       case 'aurora:error':failed();break;
       case 'aurora:close':close();break;
     }
   });
-  return {get open(){return isOpen();},mount};
+  return {get open(){return isOpen();},dock};
 }

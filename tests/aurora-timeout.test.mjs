@@ -42,7 +42,13 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
   t.mock.method(globalThis,'clearTimeout',key=>tasks.delete(key));
   const tree=bindAurora(()=>true,()=>{});
   const open=()=>{
-    trigger.dispatchEvent(new Event('click'));tree.mount();
+    trigger.dispatchEvent(new Event('click'));
+    assert.equal(dialog.child.src,'/aurora-christmas-tree.html');
+    assert.ok(dialog.child.hasAttribute('data-approaching'));
+    assert.equal(tasks.size,0);
+    assert.ok(status.classList.contains('sr-only'));
+    tree.dock();tree.dock();
+    assert.ok(!dialog.child.hasAttribute('data-approaching'));
     assert.equal(tasks.size,1);assert.equal(tasks.get(id).ms,15000);
     return dialog.child;
   };
@@ -54,6 +60,17 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
     now+=ms+late;task.fn();
   };
 
+  // Even an older cached child that paints early cannot cover a moving globe.
+  assert.ok(!dialog.child);
+  trigger.dispatchEvent(new Event('click'));
+  const fast=dialog.child;
+  send(fast,'ready');assert.ok(!fast.classList.contains('ready'));
+  tree.dock();assert.ok(fast.classList.contains('ready'));assert.equal(tasks.size,0);
+  send(fast,'close');run(60);
+  trigger.dispatchEvent(new Event('click'));
+  window.dispatchEvent(new Event('popstate'));
+  assert.equal(tasks.size,0);assert.ok(!dialog.child);assert.ok(!dialog.hasAttribute('aria-busy'));
+  tree.dock();send(fast,'ready');assert.ok(!dialog.child);
   // App switching during startup preserves the outstanding budget; a
   // pageshow notification received while hidden cannot start a second timer.
   const loading=open();

@@ -129,7 +129,7 @@ html, body { background: var(--night); }
   };
   window.addEventListener('error', fail);
   window.addEventListener('unhandledrejection', fail);
-  window.addEventListener('load', () => {
+  window.addEventListener('aurora:paint', () => {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (!cancelled && !loaded && document.querySelector('#startup-note')?.hidden && document.querySelector('#tree-canvas')?.width > 0) {
         loaded = true;
@@ -8626,13 +8626,12 @@ treeGesture.redraw = session.guard(() => renderFrame(settledTime));
 motionPreference.addEventListener('change', changeMotion);
 
 resize();
-// Warm the three scene phases before starting the clock on the opening dust.
-if (!motionPreference.matches) {
-  for (const cueTime of [settledTime, 8.3, 4.15, 0]) renderFrame(cueTime);
-}
-// Preview links go straight to the final composition.
-treeClock.start(previewFinale ? settledTime : 0);
-refreshMotion();
+// Draw only the real first frame: the finale, garlands and bloom used to
+// be rendered four times synchronously while the landing was frozen.
+const opening = previewFinale ? settledTime : 0;
+if (!motionPreference.matches) renderFrame(opening);
+treeClock.start(opening);
+if (!motionPreference.matches) refreshMotion();
 }
 
 </script>
@@ -8640,6 +8639,19 @@ refreshMotion();
 
 (function start() {
   'use strict';
+  // The document can arrive before or after the parent lands. Only create
+  // the new renderer once the old one has painted its last frame. A direct
+  // visit (or an older host) has no pending hand-off.
+  const host = window.frameElement;
+  if (host?.hasAttribute('data-approaching')) {
+    const gate = new MutationObserver(() => {
+      if (host.hasAttribute('data-approaching')) return;
+      gate.disconnect();
+      requestAnimationFrame(start);
+    });
+    gate.observe(host, {attributes:true, attributeFilter:['data-approaching']});
+    return;
+  }
   const status = document.querySelector('#startup-note');
 
   const canvas = document.querySelector('#tree-canvas');
@@ -8681,6 +8693,7 @@ refreshMotion();
     startFullTree(session);
     if (mode === 'webgl') status.hidden = true;
   } catch (error) { useCanvas2D(error); }
+  window.dispatchEvent(new Event('aurora:paint'));
 })();
 
 </script>

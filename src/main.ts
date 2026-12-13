@@ -302,7 +302,10 @@ function tick(now:number){
   registrationAlpha=reduced?registrationTarget:registrationAlpha+(registrationTarget-registrationAlpha)*settle;
   if(!reduced){
     // Substeps keep the original stiff spring stable across refresh rates.
-    const steps=Math.max(1,Math.ceil(dt/.008)),step=dt/steps;
+    // The short tree excursion keeps the globe's release curve, without
+    // waiting nearly a second for the final few pixels on a cold visit.
+    const travelDt=toTree?dt*1.45:dt;
+    const steps=Math.max(1,Math.ceil(travelDt/.008)),step=travelDt/steps;
     for(let i=0;i<steps;i++){
       // A held orb follows the finger more closely. Keep the original release spring.
       const stiffness=dragging?1200:550,damping=dragging?90:140,mass=dragging?3:9;
@@ -347,7 +350,7 @@ function tick(now:number){
   scene.render({x,y,radius,active:homeVisible()&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day,planetMix,orbit:orbit&&homeVisible(),threeParticles:planets.available});
   planets.render(x,y,radius,planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames);
   if(lastObjectName!==planets.objectName)syncObject();
-  if(docked){sceneFrame=0;aurora.mount();}
+  if(docked){sceneFrame=0;aurora.dock();}
   else sceneFrame=requestAnimationFrame(tick);
 }
 // rAF is suspended by the browser in background tabs; reset timestamps on return.
