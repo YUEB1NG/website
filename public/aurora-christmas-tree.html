@@ -4635,6 +4635,41 @@ const treeClock = (() => {
   };
 })();
 
+// Keep the hero facing forward. A small twist has more resistance at the
+// edge, without banking extra travel when the pointer keeps moving past it.
+// Sample the release analytically: the same path at 30/60/120 Hz, no bounce.
+function treeTilt(clock, motion, refresh) {
+  const limit = 14 * Math.PI / 180;
+  let travel = 0, releasedAt = null;
+  function sample() {
+    if (releasedAt === null) return travel;
+    const t = (clock.now() - releasedAt) / 65;
+    if (t < 10 && !motion.matches && !clock.paused) return travel * (1 + t) * Math.exp(-t);
+    releasedAt = null;
+    travel = 0;
+    return 0;
+  }
+  return {
+    drag(delta) {
+      travel = Math.max(-1, Math.min(1, sample() + delta));
+      releasedAt = null;
+      if (motion.matches) refresh();
+    },
+    release() {
+      if (!travel) return;
+      if (motion.matches || clock.paused) {
+        travel = 0;
+        releasedAt = null;
+        if (!clock.paused) refresh();
+      } else releasedAt ??= clock.now();
+    },
+    angle() {
+      const x = sample();
+      return limit * x * (1.8 - .8 * Math.abs(x));
+    }
+  };
+}
+
 // Shared by WebGL and Canvas: the interactive surface follows the exact rendered
 // radius (CSS pixels), not the corners of a catch-all rectangle or the glow.
 const treeGesture = (() => {
@@ -4666,13 +4701,13 @@ const treeGesture = (() => {
   dome.id = 'aurora-dome';
   dome.tabIndex = 0;
   dome.setAttribute('role', 'button');
-  const treeHelp = '左右拖动或按方向键旋转。点树或按 C 换色，双击树或按 R 重播。';
+  const treeHelp = '左右拖动或按方向键轻转，松开回正。点树或按 C 换色，双击树或按 R 重播。';
   dome.setAttribute('aria-label', '轻点玻璃半圆返回主页，长按添加悦饼。' + treeHelp);
   dome.setAttribute('aria-keyshortcuts', 'C R');
   root.append(dome);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const holdMs = 550, slop = 8;
-  let radius, press, timer, yaw = 0, redraw, redrawId = 0;
+  let radius, press, timer, heldArrow, redraw, redrawId = 0;
   let signature, pen, grains, birth = 0, lastPaint = 0;
 
   let tree, pending, latin = false, arc;
@@ -4833,7 +4868,7 @@ const treeGesture = (() => {
     signature.setAttribute('role', 'img');
     const name = latin ? 'yueb1ng' : '悦饼';
     signature.setAttribute('aria-label', name);
-    dome.setAttribute('aria-label', name + '。双击签名或按 N 切换中英文，轻点其它玻璃区域返回主页。' + treeHelp);
+    dome.setAttribute('aria-label', name + '。双击签名或按 N 切换中英文，轻点签名或玻璃半圆返回主页。' + treeHelp);
     dome.setAttribute('aria-keyshortcuts', 'C R N');
   }
 
@@ -4918,6 +4953,8 @@ const treeGesture = (() => {
   }
 
   function cancel() {
+    heldArrow = undefined;
+    tilt.release();
     dropTap();
     disarm();
     press = undefined;
@@ -4941,19 +4978,13 @@ const treeGesture = (() => {
     if (parent !== window) parent.postMessage({type:'aurora:close'}, location.origin === 'null' ? '*' : location.origin);
   }
 
-  // A 15% turn (54°) either way from the original pose. Discard excess
-  // travel at each stop so the first movement back takes effect immediately.
-  const turnLimit = 2 * Math.PI * .15;
-  function rotate(angle) {
-    const next = Math.max(-turnLimit, Math.min(turnLimit, yaw + angle));
-    if (next === yaw) return;
-    yaw = next;
-    // Reduced motion has no animation loop; redraw only on deliberate input.
-    if (motion.matches && redraw && !redrawId) redrawId = requestAnimationFrame(() => {
+  const tilt = treeTilt(treeClock, motion, () => {
+    // Reduced motion has no animation loop; draw at most once per frame.
+    if (redraw && !redrawId) redrawId = requestAnimationFrame(() => {
       redrawId = 0;
-      if (motion.matches) redraw();
+      if (motion.matches && !treeClock.paused) redraw();
     });
-  }
+  });
 
   function hold() {
     if (!press?.eligible || press.held) return;
@@ -5005,11 +5036,12 @@ const treeGesture = (() => {
       else tree.treeDouble(x, y);
       return;
     }
-    // A single touch of the writing never closes the tree. Only delay
-    // the tree colour change; clear glass still returns immediately.
+    // On the signature only, give a second tap first refusal before
+    // returning. Drag, hold, cancellation and visibility changes disarm it.
     pending = {target, x, y, at:event.timeStamp, timer:setTimeout(() => {
       pending = undefined;
-      if (target === 'tree') tree.treeTap(x, y);
+      if (target === 'name') back();
+      else if (target === 'tree') tree.treeTap(x, y);
     }, doubleMs)};
   }
 
@@ -5024,7 +5056,7 @@ const treeGesture = (() => {
     }
     if (!press.moved) return;
     const span = Math.min(root.clientWidth, root.clientHeight * .86);
-    rotate((event.clientX - press.lastX) * Math.PI / Math.max(1, span));
+    tilt.drag((event.clientX - press.lastX) / Math.max(1, .32 * span));
     press.lastX = event.clientX;
   }
 
@@ -5065,19 +5097,26 @@ const treeGesture = (() => {
       else tree.treeDouble();
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
-      cancel();
-      rotate(event.key === 'ArrowLeft' ? -.18 : .18);
+      if (press) cancel();
+      dropTap();
+      heldArrow = event.key;
+      tilt.drag(event.key === 'ArrowLeft' ? -.3 : .3);
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       if (!event.repeat && !press) begin(event.key, 0, 0, true, event);
     }
   });
   dome.addEventListener('keyup', event => {
+    if (heldArrow === event.key) {
+      event.preventDefault();
+      heldArrow = undefined;
+      tilt.release();
+    }
     if (press?.id === event.key) { event.preventDefault(); finish(event); }
   });
   dome.addEventListener('blur', () => {
     dome.classList.remove('from-pointer');
-    if (typeof press?.id === 'string') cancel();
+    if (typeof press?.id === 'string' || heldArrow) cancel();
   });
   dome.addEventListener('click', event => {
     // Keyboard and real pointer actions use the explicit gesture paths above.
@@ -5089,7 +5128,7 @@ const treeGesture = (() => {
   resize();
   return {
     handwriting,
-    update() { if (signature) drawName(treeClock.now()); return yaw; },
+    update() { if (signature) drawName(treeClock.now()); return tilt.angle(); },
     set tree(controls) { dropTap(); tree = controls; },
     set redraw(fn) { redraw = fn; }
   };

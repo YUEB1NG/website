@@ -190,33 +190,45 @@ def exercise(browser, options):
     print('Quick swipe and delayed swipe left no signature', flush=True)
     p.wait_for_timeout(350)
     before = shot('before')
-    gesture(round(.32*w), round(.38*h), round(.35*w))
-    p.wait_for_timeout(400)
-    after = shot('rotated')
-    assert before != after and not f.is_detached(), 'drag did not redraw the scene'
-    # Both renderers consume the same input angle. Use actual pointer
-    # travel and held-direction repeats, not a second copy of the clamp.
+
+    # Inspect while the finger is still down: release now eases to the front.
+    def angle():
+        return math.degrees(f.evaluate('treeGesture.update()'))
+
     def check_turn(degrees):
-        actual = math.degrees(f.evaluate('treeGesture.update()'))
+        actual = angle()
         assert abs(actual - degrees) < .01, (actual, degrees)
 
-    check_turn(54)
-    gesture(round(.1*w), round(.38*h), round(.8*w))
-    check_turn(54)
-    p.keyboard.press('ArrowRight')
-    check_turn(54)
-    p.keyboard.press('ArrowLeft')
-    assert 0 < f.evaluate('treeGesture.update()') < math.radians(54)
-    gesture(round(.9*w), round(.38*h), -round(.8*w))
-    check_turn(-54)
-    p.keyboard.press('ArrowLeft')
-    check_turn(-54)
-    gesture(round(.3*w), round(.38*h), round(.1*min(w,h)))
-    assert math.radians(-54) < f.evaluate('treeGesture.update()') < 0
-    for _ in range(12):
-        p.keyboard.press('ArrowRight')
-    check_turn(54)
-    print('Tree drag and arrow limits ±54°, reverse without windup', flush=True)
+    def let_settle():
+        if live:
+            f.wait_for_function('treeGesture.update() === 0', timeout=3500)
+        check_turn(0)
+
+    start_x, end_x, ty = round(.1*w), round(.9*w), round(.38*h)
+    if cdp:
+        touch('Start', start_x, ty)
+        touch('Move', end_x, ty)
+    else:
+        p.mouse.move(start_x, ty)
+        p.mouse.down()
+        p.mouse.move(end_x, ty, steps=3)
+    check_turn(14)
+    p.wait_for_timeout(150)
+    assert shot('rotated') != before and not f.is_detached(), 'drag did not redraw the scene'
+    back_x = end_x - round(.1*min(w,h))
+    touch('Move', back_x, ty) if cdp else p.mouse.move(back_x, ty)
+    assert 0 < angle() < 14
+    touch('Move', start_x, ty) if cdp else p.mouse.move(start_x, ty)
+    check_turn(-14)
+    touch('End') if cdp else p.mouse.up()
+    let_settle()
+    for direction, stop in (('ArrowRight', 14), ('ArrowLeft', -14)):
+        for _ in range(6):
+            p.keyboard.down(direction)
+        check_turn(stop)
+        p.keyboard.up(direction)
+        let_settle()
+    print('Tree drag and arrow limits ±14°, reverse without windup, return to centre', flush=True)
     gesture(cx, cy, hold=760)
     f.wait_for_selector('#aurora-signature', state='attached')
     p.wait_for_timeout(1150)
@@ -248,10 +260,10 @@ def exercise(browser, options):
         shot('final')
     # Hit the painted text itself; the two signatures have distinct arcs.
     sign_y = h - round(ink[3] * r)
-    tap(cx, sign_y)
+    # A held signature should not trigger a delayed exit.
+    gesture(cx, sign_y, hold=630)
     p.wait_for_timeout(420)
-    assert not f.is_detached()
-    assert sig.get_attribute('aria-label') == '悦饼'
+    assert not f.is_detached() and sig.get_attribute('aria-label') == '悦饼'
     f.evaluate("""()=>{window.touchTimes=[];
       addEventListener('pointerdown',e=>touchTimes.push(e.timeStamp),true)}""")
     tap(cx, sign_y)
@@ -271,7 +283,7 @@ def exercise(browser, options):
     assert set(f.locator('#aurora-dome').get_attribute('aria-keyshortcuts').split()) >= {'C', 'R', 'N'}
     p.keyboard.press('n')
     f.wait_for_selector('#aurora-signature[aria-label="悦饼"]', timeout=3500)
-    tap(cx, h-round(r*.16))
+    tap(cx, sign_y)  # Single tap on the name returns, just like clear glass.
     returned(False)
     shot('returned')
     p.keyboard.press('Enter')

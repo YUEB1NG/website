@@ -14,7 +14,7 @@
 
 ## Three lines worth tapping
 
-**Hi There.** Tap the greeting. The planet sinks back into the glass dome and a Christmas tree lights up under the aurora. Tap the tree to watch colour sweep from the tip down. Double-tap to replay, or drag to turn the tree up to 54° either way. Hold the dome to reveal 悦饼. Double-tap the signature to switch between Chinese and English, or tap the clear glass to return to your planet or football.
+**Hi There.** Tap the greeting. The planet sinks back into the glass dome and a Christmas tree lights up under the aurora. Tap the tree to watch colour sweep from the tip down. Double-tap to replay, or drag slightly left or right. Release and the tree settles back to centre. Hold the dome to reveal 悦饼. Double-tap the signature to switch between Chinese and English, or tap anywhere on the dome to return to your planet or football.
 
 **I’m YUEB1NG.** Reveal the blurred name. In a few seconds my avatar takes its place. Tap it to switch between daylight and a starry night. The site remembers your choice.
 
