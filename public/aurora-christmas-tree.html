@@ -40,7 +40,7 @@ html, body {
   content:""; position:absolute; inset:4px 4px 0;
   border-radius:inherit; border:1px dotted #ffe4b4; border-bottom:none;
 }
-#aurora-signature {
+#aurora-dome canvas {
   width:100%; height:100%; display:block; pointer-events:none;
 }
 
@@ -4617,12 +4617,10 @@ const treeGesture = (() => {
 
   // Build a grain atlas once, only if the glass is held. A jittered sampler
   // preserves small counters in both characters at compact portrait sizes.
-  function sign() {
+  function sign(preview = false) {
     if (!signature) {
       signature = document.createElement('canvas');
-      signature.id = 'aurora-signature';
-      signature.setAttribute('role', 'img');
-      signature.setAttribute('aria-label', '悦饼');
+      signature.setAttribute('aria-hidden', 'true');
       pen = signature.getContext('2d');
       const mask = document.createElement('canvas');
       mask.width = 360; mask.height = 180;
@@ -4660,10 +4658,18 @@ const treeGesture = (() => {
       dome.append(signature);
       sizeInk();
     }
-    dome.setAttribute('aria-label', '悦饼。轻点玻璃半圆返回主页，左右拖动或按方向键旋转圣诞树。');
     birth = performance.now();
     lastPaint = 0;
     drawName(birth);
+    if (!preview) commitName();
+  }
+
+  function commitName() {
+    signature.id = 'aurora-signature';
+    signature.removeAttribute('aria-hidden');
+    signature.setAttribute('role', 'img');
+    signature.setAttribute('aria-label', '悦饼');
+    dome.setAttribute('aria-label', '悦饼。轻点玻璃半圆返回主页，左右拖动或按方向键旋转圣诞树。');
   }
 
   function sizeInk() {
@@ -4699,8 +4705,18 @@ const treeGesture = (() => {
     }
   }
 
-  function cancel() {
+  function disarm() {
     clearTimeout(timer);
+    if (press?.preview) {
+      signature.remove();
+      signature = pen = grains = undefined;
+      press.preview = false;
+    }
+    if (press) press.eligible = false;
+  }
+
+  function cancel() {
+    disarm();
     press = undefined;
   }
 
@@ -4732,19 +4748,32 @@ const treeGesture = (() => {
 
   function hold() {
     if (!press?.eligible || press.held) return;
-    press.held = true;
-    sign();
+    if (typeof press.id === 'string') {
+      press.held = true;
+      sign();
+    } else if (!signature) {
+      // A busy renderer may deliver the first move after this timer.
+      // Show the first signature as a preview, never replacing a saved one.
+      press.preview = true;
+      sign(true);
+    }
   }
 
-  function begin(id, x, y, eligible) {
-    press = {id, x, y, eligible, at: performance.now(), held:false, moved:false, lastX:x};
+  function begin(id, x, y, eligible, event) {
+    press = {id, x, y, eligible, at:event.timeStamp, started:performance.now(), held:false, moved:false, lastX:x};
     if (eligible) timer = setTimeout(hold, holdMs);
   }
 
-  function finish() {
+  function finish(event) {
     if (!press) return;
-    if (performance.now() - press.at >= holdMs) hold();
-    const tap = press.eligible && !press.held;
+    const elapsed = event.timeStamp >= press.at ? event.timeStamp - press.at : performance.now() - press.started;
+    const tap = press.eligible && !press.held && elapsed < holdMs;
+    if (press.eligible && !press.held && !tap) {
+      if (press.preview) {
+        commitName();
+        press.preview = false;
+      } else sign();
+    }
     cancel();
     if (tap) back();
   }
@@ -4752,14 +4781,10 @@ const treeGesture = (() => {
   function move(event) {
     if (!press || press.id !== event.pointerId || press.held) return;
     const dx = event.clientX - press.x, dy = event.clientY - press.y;
-    if (press.eligible && !inside(event.clientX, event.clientY)) {
-      press.eligible = false;
-      clearTimeout(timer);
-    }
+    if (press.eligible && !inside(event.clientX, event.clientY)) disarm();
     if (!press.moved && Math.hypot(dx, dy) > slop) {
       press.moved = true;
-      press.eligible = false;
-      clearTimeout(timer);
+      disarm();
       if (Math.abs(dx) <= Math.abs(dy)) { cancel(); return; }
     }
     if (!press.moved) return;
@@ -4781,13 +4806,13 @@ const treeGesture = (() => {
     event.preventDefault();
     dome.classList.add('from-pointer');
     dome.focus({preventScroll:true});
-    begin(event.pointerId, event.clientX, event.clientY, inside(event.clientX, event.clientY));
+    begin(event.pointerId, event.clientX, event.clientY, inside(event.clientX, event.clientY), event);
     if (event.isTrusted) root.setPointerCapture(event.pointerId);
   });
   root.addEventListener('pointermove', move);
   root.addEventListener('pointerup', event => {
     move(event);
-    if (press?.id === event.pointerId) finish();
+    if (press?.id === event.pointerId) finish(event);
   });
   for (const name of ['pointercancel','lostpointercapture']) {
     root.addEventListener(name, event => { if (press?.id === event.pointerId) cancel(); });
@@ -4800,11 +4825,11 @@ const treeGesture = (() => {
       rotate(event.key === 'ArrowLeft' ? -.18 : .18);
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      if (!event.repeat && !press) begin(event.key, 0, 0, true);
+      if (!event.repeat && !press) begin(event.key, 0, 0, true, event);
     }
   });
   dome.addEventListener('keyup', event => {
-    if (press?.id === event.key) { event.preventDefault(); finish(); }
+    if (press?.id === event.key) { event.preventDefault(); finish(event); }
   });
   dome.addEventListener('blur', () => {
     dome.classList.remove('from-pointer');
