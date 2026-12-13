@@ -6,6 +6,7 @@ Requires Python Playwright and its browser. Set BROWSER_EXECUTABLE_PATH for
 a local Chromium executable. --shots DIR writes actual PNGs for visual review.
 """
 import argparse
+import math
 import os
 from pathlib import Path
 from urllib.parse import urlparse
@@ -153,6 +154,29 @@ def exercise(browser, options):
     p.wait_for_timeout(400)
     after = shot('rotated')
     assert before != after and not f.is_detached(), 'drag did not redraw the scene'
+    # Both renderers consume the same input angle. Use actual pointer
+    # travel and held-direction repeats, not a second copy of the clamp.
+    def check_turn(degrees):
+        actual = math.degrees(f.evaluate('treeGesture.update()'))
+        assert abs(actual - degrees) < .01, (actual, degrees)
+
+    check_turn(54)
+    gesture(round(.1*w), round(.38*h), round(.8*w))
+    check_turn(54)
+    p.keyboard.press('ArrowRight')
+    check_turn(54)
+    p.keyboard.press('ArrowLeft')
+    assert 0 < f.evaluate('treeGesture.update()') < math.radians(54)
+    gesture(round(.9*w), round(.38*h), -round(.8*w))
+    check_turn(-54)
+    p.keyboard.press('ArrowLeft')
+    check_turn(-54)
+    gesture(round(.3*w), round(.38*h), round(.1*min(w,h)))
+    assert math.radians(-54) < f.evaluate('treeGesture.update()') < 0
+    for _ in range(12):
+        p.keyboard.press('ArrowRight')
+    check_turn(54)
+    print('Tree drag and arrow limits ±54°, reverse without windup', flush=True)
     gesture(cx, cy, hold=760)
     f.wait_for_selector('#aurora-signature', state='attached')
     p.wait_for_timeout(1150)
@@ -213,6 +237,7 @@ def exercise(browser, options):
     p.keyboard.press('Enter')
     f = ready()
     assert not f.locator('#aurora-signature, #aurora-dome canvas').count()
+    check_turn(0)
     f.wait_for_function("document.activeElement.id==='aurora-dome'")
     assert f.locator('#aurora-dome').evaluate(dome_ring) == 'dotted', 'missing keyboard focus'
     if not live:

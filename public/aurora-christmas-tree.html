@@ -4905,8 +4905,13 @@ const treeGesture = (() => {
     if (parent !== window) parent.postMessage({type:'aurora:close'}, location.origin === 'null' ? '*' : location.origin);
   }
 
+  // A 15% turn (54°) either way from the original pose. Discard excess
+  // travel at each stop so the first movement back takes effect immediately.
+  const turnLimit = 2 * Math.PI * .15;
   function rotate(angle) {
-    yaw = (yaw + angle) % (2 * Math.PI);
+    const next = Math.max(-turnLimit, Math.min(turnLimit, yaw + angle));
+    if (next === yaw) return;
+    yaw = next;
     // Reduced motion has no animation loop; redraw only on deliberate input.
     if (motion.matches && redraw && !redrawId) redrawId = requestAnimationFrame(() => {
       redrawId = 0;
