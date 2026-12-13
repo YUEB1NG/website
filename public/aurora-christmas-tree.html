@@ -4608,20 +4608,27 @@ const treeGesture = (() => {
   dome.id = 'aurora-dome';
   dome.tabIndex = 0;
   dome.setAttribute('role', 'button');
-  dome.setAttribute('aria-label', '轻点玻璃半圆返回主页，长按添加悦饼。左右拖动或按方向键旋转圣诞树。');
+  const treeHelp = '左右拖动或按方向键旋转。点树或按 C 换色，双击树或按 R 重播。';
+  dome.setAttribute('aria-label', '轻点玻璃半圆返回主页，长按添加悦饼。' + treeHelp);
+  dome.setAttribute('aria-keyshortcuts', 'C R');
   root.append(dome);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const holdMs = 550, slop = 8;
   let radius, press, timer, yaw = 0, redraw, redrawId = 0;
   let signature, pen, grains, birth = 0, lastPaint = 0;
 
-  // Build a grain atlas once, only if the glass is held. A jittered sampler
-  // preserves small counters in both characters at compact portrait sizes.
-  function sign(preview = false) {
-    if (!signature) {
-      signature = document.createElement('canvas');
-      signature.setAttribute('aria-hidden', 'true');
-      pen = signature.getContext('2d');
+  let tree, pending, latin = false, arc;
+  const doubleMs = 350;
+
+  // Both signatures share the same nib, speckle density and colour. They
+  // are only sampled after a deliberate hold or a change of signature.
+  function sign(preview = false, previous) {
+    if (!signature || previous) {
+      if (!signature) {
+        signature = document.createElement('canvas');
+        signature.setAttribute('aria-hidden', 'true');
+        pen = signature.getContext('2d');
+      }
       // Original running-hand ligatures for 悦饼. Like sampleHandLettering,
       // sample along the pen, not across a filled text mask. Hairlines and
       // pressure changes survive even when no Chinese font is installed.
@@ -4639,22 +4646,45 @@ const treeGesture = (() => {
           48,58, 39,70, 26,74, 16,76, 32,65, 39,63],
         [54,47, 45,76, 64,71, 75,54, 81,44, 71,49, 69,57],
         // 饣. One looping movement then the rising foot of the radical.
-        [75,47, 83,40, 102,9, 94,11, 90,12, 87,25, 85,31,
+        [74,46, 84,39, 102,9, 94,11, 90,12, 87,25, 86,30,
           98,22, 110,24, 96,36],
         [88,38, 93,41, 78,73, 88,62, 91,59, 94,55, 99,52],
-        // 并. Two quick pen lifts, crossing strokes and an open exit flourish.
+        // 并. Lift away cleanly. Nothing is drawn underneath 饼.
         [106,15, 109,15, 112,23, 113,23],
         [137,7, 136,14, 128,23, 118,28],
         [100,32, 105,36, 130,21, 142,26],
         [100,48, 104,52, 139,34, 153,40],
         [115,33, 116,47, 110,66, 96,72, 92,75, 98,67, 102,65],
-        [133,28, 133,31, 128,60, 130,70, 132,83, 149,61, 159,56,
-          177,44, 175,59, 155,66, 131,76, 92,78, 80,86]
+        [133,28, 133,31, 126,58, 128,69, 129,77, 134,68, 138,62]
+      ];
+      const latinStrokes = [
+        // Y
+        [4,17, -1,21, 0,7, 7,8, 12,8, 13,26, 17,30],
+        [35,6, 29,13, 11,38, 12,48, 13,52, 18,45, 20,41],
+        // U
+        [40,12, 38,17, 23,52, 36,48, 46,45, 59,14, 59,10,
+          54,21, 46,50, 52,48, 56,46, 59,39, 62,36],
+        // E
+        [89,16, 100,2, 68,7, 69,19, 69,27, 86,24, 82,23,
+          71,21, 53,38, 61,46, 65,51, 81,47, 88,38],
+        // B
+        [102,15, 101,22, 91,40, 91,48],
+        [89,20, 86,6, 126,2, 122,14, 120,23, 96,29, 99,25,
+          107,20, 130,27, 113,41, 102,50, 94,48, 95,43],
+        // Numeral 1, including the angled entry and a small foot.
+        [129,20, 133,19, 141,14, 143,10, 139,21, 133,34, 129,44],
+        [122,46, 127,45, 134,44, 140,45],
+        // N
+        [147,48, 153,33, 157,19, 159,9, 161,26, 165,45, 169,47,
+          172,29, 179,12, 185,6],
+        // G
+        [212,20, 227,2, 203,4, 192,17, 176,35, 179,59, 200,43,
+          209,37, 211,30, 200,34, 205,32, 211,30, 218,31]
       ];
       const vertices = [];
       let seed = 431;
       const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (const stroke of strokes) {
+      for (const stroke of latin ? latinStrokes : strokes) {
         let x = stroke[0], y = stroke[1], gap = .3;
         for (let i = 2; i < stroke.length; i += 6) {
           const [x0,y0,x1,y1,x2,y2,x3,y3] = stroke.slice(i-2,i+6);
@@ -4668,8 +4698,8 @@ const treeGesture = (() => {
               const spread = (random() - .5) * (.53 + 1.42 * pressure);
               const px = x + (dx*gap - dy*spread) / length;
               const py = y + (dy*gap + dx*spread) / length;
-              vertices.push([px+.26*(46-py), py]);
-              gap += (1.39 + .89 * random()) / (1 + .19 * pressure);
+              vertices.push([px + (latin ? .17*(28-py) : .26*(46-py)), py]);
+              gap += (latin ? 1 : 1.12) * (1.39 + .89 * random()) / (1 + .19 * pressure);
             }
             gap -= length;
             x = u; y = v;
@@ -4680,22 +4710,38 @@ const treeGesture = (() => {
       // the English lettering. These are its gold/ivory tints after the
       // scene's ACES output pass; Canvas paints directly into sRGB.
       const palette = ['#d4c4ad','#d8cbb6','#d9d2c5','#dcd6c9','#dedad2'];
+      // A short, shallow arc for 悦饼. For YUEB1NG use the same
+      // angular span as Merry Christmas, on a smaller arc inside the glass.
+      arc = latin ? {radius:.58, span:1.56, height:.208, cx:108, cy:27, width:220, size:42}
+        : {radius:1.14, span:.666, height:.329, cx:76, cy:42, width:150, size:68};
       grains = [];
       for (let i = 0; i < Math.floor(vertices.length * 1.16); i++) {
         const dust = i >= vertices.length;
         const index = dust ? Math.floor(random() * vertices.length) : i;
         const [u,v] = vertices[index];
         const warmth = random(), strength = random(), rare = random() > .92;
+        const angle = (u - arc.cx) / arc.width * arc.span;
+        const distance = arc.radius + (arc.cy - v) / arc.size * arc.height;
         grains.push({
-          x: .54 + .92*u/168, y: .26 + .5*v/90,
+          x: 1 + Math.sin(angle)*distance,
+          y: .445 + arc.radius - Math.cos(angle)*distance,
           phase: random() * 6.283, delay: 235 * index/vertices.length + 85 * random(),
           width: .5*(1.15+1.02*strength), drift: dust ? .021 : .0016,
           warmth, strength, rare,
           color: rare ? '#ede8de' : palette[Math.floor(warmth * palette.length)]
         });
       }
-      dome.append(signature);
-      sizeInk();
+      if (previous) {
+        // Each new grain drifts from the old signature, not from the ground.
+        for (let i = 0; i < grains.length; i++) {
+          const source = previous[Math.floor(i * previous.length / grains.length)];
+          grains[i].fromX = source.x;
+          grains[i].fromY = source.y;
+        }
+      } else {
+        dome.append(signature);
+        sizeInk();
+      }
     }
     birth = performance.now();
     lastPaint = 0;
@@ -4707,8 +4753,31 @@ const treeGesture = (() => {
     signature.id = 'aurora-signature';
     signature.removeAttribute('aria-hidden');
     signature.setAttribute('role', 'img');
-    signature.setAttribute('aria-label', '悦饼');
-    dome.setAttribute('aria-label', '悦饼。轻点玻璃半圆返回主页，左右拖动或按方向键旋转圣诞树。');
+    const name = latin ? 'YUEB1NG' : '悦饼';
+    signature.setAttribute('aria-label', name);
+    dome.setAttribute('aria-label', name + '。双击签名或按 N 切换中英文，轻点其它玻璃区域返回主页。' + treeHelp);
+    dome.setAttribute('aria-keyshortcuts', 'C R N');
+  }
+
+  function overName(x, y) {
+    if (!signature?.id) return false;
+    // Invert the same radial projection. Include spaces between strokes
+    // (small touch tolerance), but never take over the entire glass.
+    const dx = (x - root.clientWidth/2) / radius;
+    const dy = .445 + arc.radius - (y - root.clientHeight + radius) / radius;
+    const pad = Math.min(.06, 8 / radius);
+    return Math.abs(Math.atan2(dx, dy)) <= arc.span/2 + pad/arc.radius
+      && Math.abs(Math.hypot(dx,dy) - arc.radius) <= arc.height/2 + pad;
+  }
+
+  function changeName() {
+    latin = !latin;
+    sign(false, grains);
+  }
+
+  function revealName() {
+    if (latin) changeName();
+    else sign();
   }
 
   function sizeInk() {
@@ -4727,17 +4796,18 @@ const treeGesture = (() => {
     pen.clearRect(0, 0, radius * 2, radius);
     const scale = radius / 183;
     for (const dot of grains) {
-      const t = motion.matches ? 1 : Math.min(1, (now - birth - dot.delay) / 560);
-      if (t <= 0) continue;
+      const t = motion.matches ? 1 : Math.max(0, Math.min(1, (now - birth - dot.delay) / 560));
+      if (t <= 0 && dot.fromX === undefined) continue;
       const p = t * t * (3 - 2 * t), arc = Math.sin(p * Math.PI);
       const phase = dot.phase;
-      const x = dot.x + (1 - p) * (.22 * Math.cos(phase) + 1 - dot.x)
-        + .11 * arc * Math.sin(phase) + dot.drift * Math.sin(clock * .67 + phase);
-      const y = dot.y + (1 - p) * (.78 - dot.y) - .18 * arc
+      const switching = dot.fromX !== undefined;
+      const x = dot.x + (1 - p) * ((dot.fromX ?? (.22 * Math.cos(phase) + 1)) - dot.x)
+        + (switching ? .043 : .11) * arc * Math.sin(phase) + dot.drift * Math.sin(clock * .67 + phase);
+      const y = dot.y + (1 - p) * ((dot.fromY ?? .78) - dot.y) - (switching ? .06 : .18) * arc
         + dot.drift * Math.cos(clock * .53 + phase);
       const shimmer = (.5 + .5 * Math.sin(clock*(1.12+dot.strength) + 4*phase)) ** 6;
       const glimmer = .58 + .26*dot.warmth + .16*shimmer;
-      pen.globalAlpha = Math.min(1, 5*p) * Math.min(1,.32+.85*glimmer) * (dot.drift > .01 ? .54 : 1);
+      pen.globalAlpha = (switching ? 1 : Math.min(1, 5*p)) * Math.min(1,.32+.85*glimmer) * (dot.drift > .01 ? .54 : 1);
       pen.fillStyle = dot.color;
       const light = dot.rare && dot.strength > .74;
       if (light) {
@@ -4762,7 +4832,13 @@ const treeGesture = (() => {
     if (press) press.eligible = false;
   }
 
+  function dropTap() {
+    clearTimeout(pending?.timer);
+    pending = undefined;
+  }
+
   function cancel() {
+    dropTap();
     disarm();
     press = undefined;
   }
@@ -4797,7 +4873,7 @@ const treeGesture = (() => {
     if (!press?.eligible || press.held) return;
     if (typeof press.id === 'string') {
       press.held = true;
-      sign();
+      revealName();
     } else if (!signature) {
       // A busy renderer may deliver the first move after this timer.
       // Show the first signature as a preview, never replacing a saved one.
@@ -4807,22 +4883,48 @@ const treeGesture = (() => {
   }
 
   function begin(id, x, y, eligible, event) {
-    press = {id, x, y, eligible, at:event.timeStamp, started:performance.now(), held:false, moved:false, lastX:x};
+    const target = typeof id === 'string' ? 'glass' : eligible
+      ? (overName(x, y) ? 'name' : 'glass')
+      : tree?.treeHit(x, y) ? 'tree' : null;
+    const twice = pending?.target === target && event.timeStamp - pending.at < doubleMs
+      && Math.hypot(x - pending.x, y - pending.y) <= 28;
+    const prior = pending;
+    dropTap();
+    // A second, unrelated press is not a double tap. Honour a finished
+    // tree tap rather than swallowing it, except when leaving the scene.
+    if (prior?.target === 'tree' && !twice && target !== 'glass') {
+      tree.treeTap(prior.x, prior.y);
+    }
+    press = {id, x, y, eligible, target, twice, at:event.timeStamp, started:performance.now(),
+      held:false, moved:false, lastX:x};
     if (eligible) timer = setTimeout(hold, holdMs);
   }
 
   function finish(event) {
     if (!press) return;
     const elapsed = event.timeStamp >= press.at ? event.timeStamp - press.at : performance.now() - press.started;
-    const tap = press.eligible && !press.held && elapsed < holdMs;
+    const {target, twice, x, y} = press;
+    const tap = (press.eligible || target === 'tree') && !press.moved && !press.held && elapsed < holdMs;
     if (press.eligible && !press.held && !tap) {
       if (press.preview) {
         commitName();
         press.preview = false;
-      } else sign();
+      } else revealName();
     }
     cancel();
-    if (tap) back();
+    if (!tap) return;
+    if (target === 'glass') { back(); return; }
+    if (twice) {
+      if (target === 'name') changeName();
+      else tree.treeDouble(x, y);
+      return;
+    }
+    // A single touch of the writing never closes the tree. Only delay
+    // the tree colour change; clear glass still returns immediately.
+    pending = {target, x, y, at:event.timeStamp, timer:setTimeout(() => {
+      pending = undefined;
+      if (target === 'tree') tree.treeTap(x, y);
+    }, doubleMs)};
   }
 
   function move(event) {
@@ -4866,7 +4968,16 @@ const treeGesture = (() => {
   }
   dome.addEventListener('keydown', event => {
     dome.classList.remove('from-pointer');
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+    const key = event.key.toLowerCase();
+    if ((key === 'n' && signature?.id) || (tree && (key === 'c' || key === 'r'))) {
+      event.preventDefault();
+      if (event.repeat) return;
+      cancel();
+      if (key === 'n') changeName();
+      else if (key === 'c') tree.treeTap();
+      else tree.treeDouble();
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       cancel();
       rotate(event.key === 'ArrowLeft' ? -.18 : .18);
@@ -4892,6 +5003,7 @@ const treeGesture = (() => {
   resize();
   return {
     update() { if (signature) drawName(performance.now()); return yaw; },
+    set tree(controls) { dropTap(); tree = controls; },
     set redraw(fn) { redraw = fn; }
   };
 })();
