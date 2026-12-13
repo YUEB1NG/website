@@ -48,6 +48,7 @@ for label,agent in agents.items():
  assert h.meta['og:image:width']==['1200','480']
  assert h.meta['og:image:height']==['630','480']
  assert h.meta['og:description']==h.meta['description']==h.meta['twitter:description']
+ assert h.meta['description']==['Hi There. I’m YUEB1NG · 悦饼. Learn, build and share.'], 'Unexpected link preview text'
  assert h.meta['og:image']==[
   'https://yueb1ng.com/social/yueb1ng-card-v3.png',
   'https://yueb1ng.com/social/yueb1ng-square-v2.png',
