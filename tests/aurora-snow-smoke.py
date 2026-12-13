@@ -92,6 +92,18 @@ def exercise(browser, cpu):
     assert 0 < sample(350)['opacity'] < 1
     assert sample(1200)['opacity'] == 0
     assert p.evaluate('treeSnow.count') == 0
+    # Cancel on the first transparent frame. No invisible particle draw or
+    # stale integration time should survive a rapid on/off pair.
+    p.keyboard.press('s')
+    assert sample(30)['opacity'] == 0
+    p.keyboard.press('s')
+    assert sample(30)['falling'] == 0
+    assert sample(4500)['settled'] == 0
+    p.keyboard.press('s')
+    assert sample(30)['opacity'] == 0
+    assert 0 < sample(30)['opacity'] < .1
+    p.keyboard.press('s')
+    assert sample(200)['falling'] == 0
     p.emulate_media(reduced_motion='reduce')
     p.keyboard.press('s')
     assert p.evaluate('treeSnow.stats.settled > 0 && treeSnow.stats.shed === 0')

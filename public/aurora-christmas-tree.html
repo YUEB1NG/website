@@ -5358,7 +5358,9 @@ const treeSnow = (() => {
   }
 
   function tick(now, w, h, reduced, cpu) {
-    if (!enabled && !opacity) return;
+    // Give a first-frame cancellation one cleanup step even if fade-in has
+    // not crossed zero yet: do not keep drawing an invisible vertex buffer.
+    if (!enabled && !opacity && previous<0) return;
     // A dropped frame must not turn gravity into slow motion. Resolve up to
     // 240 ms of missed collisions in small steps; only paint the final state.
     const span = reduced || previous<0 ? 0 : Math.min(240,Math.max(0,now-previous));
