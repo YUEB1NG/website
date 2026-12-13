@@ -86,8 +86,17 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
     frame.title='Aurora Christmas tree';
     frame.tabIndex=-1;
     frame.src=treeURL;
-    timer=window.setTimeout(failed,15000);
-    dialog.append(frame);
+    const child=frame,timeout=15_000,deadline=performance.now()+timeout;
+    const waiting=()=>frame===child&&!leaving&&!child.classList.contains('ready');
+    timer=window.setTimeout(()=>{
+      if(!waiting())return;
+      // A stalled main thread can queue both this timer and the child's
+      // ready message. Allow one short turn for that message, not a retry loop.
+      if(performance.now()-deadline>1000){
+        timer=window.setTimeout(()=>{if(waiting())failed();},2500);
+      }else failed();
+    },timeout);
+    dialog.append(child);
   }
 
   trigger.addEventListener('click',open);
