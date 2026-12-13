@@ -4864,6 +4864,7 @@ const treeGesture = (() => {
 
   function commitName() {
     signature.id = 'aurora-signature';
+    if (motion.matches && treeSnow.enabled) redraw?.();
     signature.removeAttribute('aria-hidden');
     signature.setAttribute('role', 'img');
     const name = latin ? 'yueb1ng' : '悦饼';
@@ -5141,6 +5142,9 @@ const treeGesture = (() => {
   resize();
   return {
     handwriting,
+    get snowGlyph() { return signature?.id ? grains : null; },
+    get writtenAt() { return birth; },
+    refreshSnow() { if (motion.matches && !treeClock.paused) redraw?.(); },
     update() { if (signature) drawName(treeClock.now()); return tilt.angle(); },
     set tree(controls) { cancel(); tree = controls; },
     set redraw(fn) { redraw = fn; }
@@ -5252,6 +5256,244 @@ function treeActions(motion, refresh) {
       if (motion.matches) refresh();
     }
   };
+}
+
+// A bounded, shared weather simulation. One gravity field, several planes of
+// focus. A flake crosses the roof of a real pen stroke or falls through a gap.
+// Never sample canvas pixels, change the tree clock, or run a second RAF.
+const treeSnow = (() => {
+  const AIR = 316, ICE = 96, BINS = 512;
+  const buffer = new Float32Array((AIR + ICE) * 3);
+  const glints = new Float32Array(buffer.length);
+  const roof = new Float32Array(BINS);
+  const load = new Uint8Array(BINS);
+  let enabled = false, opacity = 0, previous = -1, elapsed = 0, count = 0;
+  let flakes, ice, glyph, width = 0, height = 0, radius = 0, airCount = 0;
+  let settled = 0, shed = 0, hits = 0, seed = 131203, still = false;
+  const roll = () => ((seed = Math.imul(seed,1664525)+1013904223 >>> 0) / 4294967296);
+
+  function launch(f, fill) {
+    f.z = Math.sqrt(roll());
+    f.phase = roll()*6.283;
+    f.x = roll()*width;
+    f.y = fill ? (roll()-.05)*height : -6;
+    f.speed = (26 + 91*f.z*f.z) * (.84 + .36*roll());
+    f.vy = fill ? .94*f.speed : .15*f.speed;
+    f.vx = .5*(roll()-.5)*f.speed;
+    f.size = (.68 + 1.38*f.z*f.z) * (.78 + .46*roll());
+    f.catch = roll() < .79 && f.z > .24;
+    f.bright = roll() < .072 && f.z > .52;
+  }
+
+  function makeRoof(next, reduced) {
+    // Coordinates are in glass radii, so orientation changes and resizes do
+    // not detach frost. Ignore the loose glints around the lettering.
+    roof.fill(1);
+    load.fill(0);
+    glyph = next;
+    if (!next) return;
+    for (const g of next) {
+      if (g.drift>.01) continue;
+      const column = Math.round(g.x*BINS/2);
+      const y = g.y - .005;
+      if ((g.x-1)**2 + (1-y)**2 > .98) continue;
+      for (let j=column-1; j<=column+1; j++) {
+        if (j>=0 && j<BINS && y<roof[j]) roof[j]=y;
+      }
+    }
+    // Reduced motion is a still snowfall with a few already caught crystals.
+    if (reduced) for (let i=2; i<BINS-2; i+=6)
+      if (roof[i]<1) land(i, .88);
+  }
+
+  function land(column, depth) {
+    if (load[column]>=3) return false;
+    for (const g of ice) {
+      if (g.state) continue;
+      g.state=1;
+      g.x=(column+.5)*2/BINS;
+      g.y=roof[column] - (.002+.0053*load[column]);
+      g.size=1.14+roll()*.91;
+      g.z=depth;
+      g.life=0;
+      g.phase=roll()*6.283;
+      for (let k=Math.max(0,column-2); k<=Math.min(BINS-1,column+2); k++) load[k]++;
+      hits++;
+      return true;
+    }
+    return false;
+  }
+
+  function release(reduced) {
+    for (const g of ice) {
+      if (reduced) { g.state=0; continue; }
+      if (g.state!==1) continue;
+      // The outgoing inscription gives the frost a little sideways kick.
+      // It keeps its old coordinates and falls under drag, never teleporting
+      // to the replacement lettering.
+      g.state=2; g.life=0;
+      g.vx=(g.x-1)*29 + (roll()-.5)*43;
+      g.vy=-18-32*roll();
+      g.x=width*.5 + (g.x-1)*radius;
+      g.y=height + (g.y-1)*radius;
+    }
+  }
+
+  function particle(x,y,size,alpha,z,light) {
+    const p=count++*3;
+    buffer[p]=x/width; buffer[p+1]=y/height; buffer[p+2]=size;
+    glints[p]=alpha*opacity; glints[p+1]=z; glints[p+2]=light;
+  }
+
+  function tick(now, w, h, reduced, cpu) {
+    count=0;
+    if (!enabled && !opacity) return;
+    if (!flakes) {
+      flakes=Array.from({length:AIR},()=>({}));
+      ice=Array.from({length:ICE},()=>({state:0}));
+    }
+    const dt = reduced || previous<0 ? 0 : Math.min(.08,Math.max(0,(now-previous)*.001));
+    previous = now;
+    elapsed += dt;
+    if (reduced) opacity = enabled ? 1 : 0;
+    else opacity = Math.max(0,Math.min(1,opacity+(enabled ? dt/.46 : -dt/1.4)));
+    if (!enabled && !opacity) {
+      for (const g of ice) g.state=0;
+      glyph=undefined; airCount=0; settled=shed=hits=0; previous=-1;
+      return;
+    }
+    const n = Math.min(cpu ? 205 : AIR,Math.max(104,Math.round(w*h/1710)));
+    if (w!==width || h!==height || n!==airCount) {
+      for (let i=0; i<airCount; i++) {
+        flakes[i].x*=w/width;
+        flakes[i].y*=h/height;
+      }
+      for (const g of ice) if (g.state===2) { g.x*=w/width; g.y*=h/height; }
+      width=w; height=h; radius=treeArcLayout(w,h).radius;
+      for (let i=airCount; i<n; i++) launch(flakes[i],true);
+      airCount=n;
+    }
+    const next=treeGesture.snowGlyph;
+    if (next!==glyph || still!==reduced) {
+      release(reduced);
+      makeRoof(next,reduced);
+      still=reduced;
+    }
+    const ready = enabled && next && !reduced && now-treeGesture.writtenAt>790;
+    const breeze = 11*Math.sin(.81*elapsed)+6*Math.sin(1.7*elapsed+.4);
+    const drag = 1-Math.exp(-2.6*dt);
+    const fall = 1-Math.exp(-3.7*dt);
+    const left=w*.5-radius, top=h-radius;
+    for (let i=0; i<airCount; i++) {
+      const f=flakes[i], prevY=f.y;
+      // Drag-limited settling speed; nearby flakes cross a larger visual arc.
+      const gust = breeze + 8*Math.sin(.011*f.y+elapsed*1.63+f.phase);
+      f.vx += (gust*(.32+f.z)-f.vx)*drag;
+      f.vy += (f.speed-f.vy)*fall;
+      f.x += f.vx*dt; f.y += f.vy*dt;
+      if (f.y>h+4 || f.x< -8 || f.x>w+8) {
+        if (enabled) launch(f,false);
+        continue;
+      }
+      if (ready && f.catch && f.y>=top && f.x>left && f.x<left+2*radius) {
+        const c=Math.floor((f.x-left)*BINS/(2*radius));
+        const ledge=top+radius*(roof[c]-.0053*load[c]);
+        if (roof[c]<1 && prevY<ledge && f.y>=ledge && land(c,f.z)) {
+          launch(f,false);
+          continue;
+        }
+      }
+      const pulse=.5+.5*Math.sin(elapsed*(1.3+.7*f.z)+f.phase);
+      const light=f.bright ? pulse**5 : 0;
+      particle(f.x,f.y,f.size,.25+.30*f.z+.2*pulse+.22*light,f.z,light);
+    }
+    settled=shed=0;
+    for (const g of ice) {
+      if (!g.state) continue;
+      g.life+=dt;
+      if (g.state===1) {
+        const glow=.68+.16*Math.cos(elapsed*1.7+g.phase);
+        particle(left+radius*g.x,top+radius*g.y,g.size*Math.min(1,radius/128),glow,g.z,.18);
+        settled++;
+      } else {
+        g.vx+=(breeze-g.vx)*drag;
+        g.vy+=(132+31*g.z-g.vy)*drag;
+        g.x+=g.vx*dt; g.y+=g.vy*dt;
+        if (g.life>1.38 || g.y>h+3) { g.state=0; continue; }
+        particle(g.x,g.y,g.size,.83*Math.min(1,(1.38-g.life)*1.8),g.z,.25);
+        shed++;
+      }
+    }
+  }
+
+  return {
+    tick, buffer, glints, get count(){return count;},
+    get enabled(){return enabled;},
+    get stats(){return {falling:count-settled-shed,settled,shed,hits,opacity};},
+    toggle(){
+      enabled=!enabled;
+      treeGesture.refreshSnow();
+    }
+  };
+})();
+
+// Render onto the existing prism pass: no per-frame texture copies, canvas or
+// extra context, and no refraction of snow attached to the glass inscription.
+function snowLayer(THREE,scene,session,ratio) {
+  const geometry=new THREE.BufferGeometry();
+  const vertices=new THREE.BufferAttribute(treeSnow.buffer,3);
+  const lights=new THREE.BufferAttribute(treeSnow.glints,3);
+  geometry.setAttribute('position',vertices);
+  geometry.setAttribute('aGlint',lights);
+  const material=new THREE.ShaderMaterial({
+    uniforms:{ratio},transparent:true,depthWrite:false,depthTest:false,toneMapped:false,
+    vertexShader:`
+      uniform float ratio;
+      attribute vec3 aGlint;
+      varying vec3 snow;
+      void main() {
+        snow=aGlint;
+        gl_Position=vec4(position.x*2.-1.,1.-position.y*2.,0.,1.);
+        gl_PointSize=max(2.,position.z*ratio*(1.75+.7*aGlint.z));
+      }`,
+    fragmentShader:`
+      varying vec3 snow;
+      void main() {
+        vec2 q=abs(gl_PointCoord*2.-1.);
+        float d=length(q);
+        float core=1.-smoothstep(.14,.70,d);
+        float tip=(1.-smoothstep(.025,.18,min(q.x,q.y)))*(1.-smoothstep(.35,1.,d));
+        float pearl=core+.20*(1.-smoothstep(.05,1.,d))+snow.z*tip;
+        vec3 color=mix(vec3(.60,.76,.95),vec3(.95,.98,1.),snow.y);
+        gl_FragColor=vec4(color,min(1.,snow.x*pearl));
+      }`
+  });
+  const points=new THREE.Points(geometry,material);
+  points.frustumCulled=false; points.renderOrder=4; scene.add(points);
+  session.onStop(()=>{geometry.dispose();material.dispose();});
+  return ()=>{
+    points.visible=treeSnow.count>0;
+    if (!points.visible) return;
+    geometry.setDrawRange(0,treeSnow.count);
+    vertices.needsUpdate=lights.needsUpdate=true;
+  };
+}
+
+function drawSnow(ctx,w,h) {
+  if (!treeSnow.count) return;
+  ctx.save();
+  const data=treeSnow.buffer, glints=treeSnow.glints;
+  for (let j=0; j<treeSnow.count*3; j+=3) {
+    const x=data[j]*w, y=data[j+1]*h, d=data[j+2];
+    ctx.fillStyle=glints[j+1]<.55 ? '#b2d0f5' : '#e5f5ff';
+    ctx.globalAlpha=glints[j];
+    ctx.fillRect(x-d*.5,y-d*.5,d,d);
+    if (glints[j+2]>.28) {
+      ctx.globalAlpha*=.24*glints[j+2];
+      ctx.beginPath(); ctx.arc(x,y,1.6*d,0,Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 // Same prism math as src/prism.ts (port of quattro4maggi BShader.ts; see SOURCES.md)
@@ -5557,6 +5799,7 @@ void main() {
   const quad = new THREE.Mesh(geometry,material);
   quad.frustumCulled=false;
   scene.add(quad);
+  let showSnow;
   session.onStop(()=>{
     geometry.dispose();
     material.dispose();
@@ -5587,6 +5830,8 @@ void main() {
     draw(t){
       if (!uniforms.u_source.value) return;
       uniforms.time.value=t;
+      if (treeSnow.count && !showSnow) showSnow=snowLayer(THREE,scene,session,uniforms.pixelRatio);
+      if (showSnow) showSnow();
       const clear=renderer.autoClear;
       try {
         renderer.autoClear=false;
@@ -6199,6 +6444,8 @@ function startCompatibleTree(canvas) {
     drawCrest(treeTime, project, scale);
     drawCompatiblePrism(ctx, w, h, arc.radius, motion.matches ? 0 : t);
     drawFinale(ctx, sky, t, w, h, scale, top, treeTime);
+    treeSnow.tick(now,w,h,motion.matches,true);
+    drawSnow(ctx,w,h);
     if (!motion.matches || actions.replaying) frame = requestAnimationFrame(paint);
   }
 
@@ -8581,6 +8828,7 @@ function renderFrame(seconds, now = treeClock.now()) {
   bloom.strength = .16 + .09*ease(2.45,3.5,t) + .065*ease(6.8,9.5,t) + .055*passingLight;
   renderer.toneMappingExposure = 1.04;
   composer.render();
+  treeSnow.tick(now,treeFrame.value.x,treeFrame.value.y,motionPreference.matches,false);
   prism.draw(motionPreference.matches ? 0 : t);
   // Hit-testing uses the same portrait projection as the tree.
   boundsTip.fromArray(STAR_POSITION).project(camera);
