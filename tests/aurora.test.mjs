@@ -24,16 +24,19 @@ test('aurora contains local renderers but no player, media or external scripts',
   assert.doesNotMatch(tree,/<(?:audio|button|video|iframe)\b|<script\b[^>]*\bsrc\s*=|data:audio|initSoundtrack|replayButton|music-toggle/i);
 });
 
-test('all taps belong to the tree overlay rather than a button or subframe',()=>{
+test('only the bottom prism is an exit, with an accessible keyboard target',()=>{
   const js=text('src/aurora.ts');
-  const css=text('src/style.css');
-  assert.match(js,/dialog\.addEventListener\('click',close\)/);
-  assert.doesNotMatch(js,/location\.assign\(/);
-  assert.match(css,/#aurora-frame\{[^}]*pointer-events:none/);
+  assert.doesNotMatch(js,/dialog\.addEventListener\(['"]click['"],\s*close\)|location\.assign\(/);
+  assert.match(js,/aurora:close/);
+  assert.match(tree,/aurora-dome/);
+  assert.match(tree,/aurora-signature/);
+  assert.match(tree,/pointerdown/);
+  assert.match(tree,/pointerup/);
+  assert.match(tree,/pointercancel/);
   assert.match(tree,/function treeArcLayout\(/);
   assert.match(tree,/function createTreePrism\(/);
   assert.match(tree,/function drawCompatiblePrism\(/);
   assert.doesNotMatch(tree,/function drawCompatiblePrism\(\)\{\}/);
-  const markup=tree.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,'');
-  assert.doesNotMatch(markup,/<(?:button|a|form|input)\b|Tap to start/i);
+  const markup=tree.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+  assert.doesNotMatch(markup,/<(?:button|a|form|input)\b|Tap to start|code-panel|noel\.js/i);
 });
