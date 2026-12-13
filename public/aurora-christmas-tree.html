@@ -4642,7 +4642,7 @@ const treeGesture = (() => {
 
   let tree, pending, latin = false, arc;
   const doubleMs = 350;
-  const baseline = .37; // Latin centre, measured from the crown of the glass.
+  const baseline = .304; // Latin centre, measured from the crown of the glass.
 
   // Both signatures share a pressure-sensitive nib and a warm palette. They
   // are only sampled after a deliberate hold or a change of signature.
@@ -4750,7 +4750,7 @@ const treeGesture = (() => {
       const palette = ['#d4c5b0','#d8ccb9','#d9d2c6','#dcd6cb','#dedad3'];
       // Like the original Merry Christmas script, wrap the Latin grains
       // around the tangent. The other signature keeps its original flat pen path.
-      arc = {radius:.67, span:1.57, height:.369, cx:94, cy:42, width:196, size:68};
+      arc = {radius:.7504, span:1.57, height:.41328, cx:94, cy:42, width:196, size:68};
       grains = [];
       for (let i = 0; i < Math.floor(vertices.length * 1.16); i++) {
         const dust = i >= vertices.length;
