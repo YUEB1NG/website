@@ -22,7 +22,27 @@
 
 * { box-sizing: border-box; }
 
-html, body { width:100%; height:100%; margin:0; overflow:hidden; }
+html, body {
+  width:100%; height:100%; margin:0; overflow:hidden;
+  touch-action:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;
+  user-select:none;
+}
+
+#aurora-dome {
+  position:absolute; z-index:3; bottom:0; left:50%; transform:translateX(-50%);
+  border-radius:50% 50% 0 0 / 100% 100% 0 0;
+  cursor:pointer; outline:none; overflow:hidden;
+}
+#aurora-dome:focus-visible:not(.from-pointer)::after {
+  content:""; position:absolute; inset:4px 4px 0;
+  border-radius:inherit; border:1px dotted #ffe4b4; border-bottom:none;
+}
+#aurora-signature {
+  width:100%; height:100%; display:block; pointer-events:none;
+}
 
 body { background: var(--night); }
 
@@ -103,9 +123,6 @@ body { background: var(--night); }
   if (parent === window) return;
   const target = location.origin === 'null' ? '*' : location.origin;
   const send = (type) => parent.postMessage({type: 'aurora:' + type}, target);
-  window.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { event.preventDefault(); send('close'); }
-  });
   let loaded = false, cancelled = false;
   const fail = () => {
     if (!cancelled) { cancelled = true; send('error'); }
@@ -4583,6 +4600,230 @@ void main() {
 
 </script>
 <script>
+// Shared by WebGL and Canvas: the interactive surface follows the exact rendered
+// radius (CSS pixels), not the corners of a catch-all rectangle or the glow.
+const treeGesture = (() => {
+  const root = document.querySelector('.experience');
+  const dome = document.createElement('div');
+  dome.id = 'aurora-dome';
+  dome.tabIndex = 0;
+  dome.setAttribute('role', 'button');
+  dome.setAttribute('aria-label', '轻点玻璃半圆返回主页，长按添加悦饼。左右拖动或按方向键旋转圣诞树。');
+  root.append(dome);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const holdMs = 550, slop = 8;
+  let radius, press, timer, yaw = 0, redraw, redrawId = 0;
+  let signature, pen, grains, birth = 0, lastPaint = 0;
+
+  // Build a grain atlas once, only if the glass is held. A jittered sampler
+  // preserves small counters in both characters at compact portrait sizes.
+  function sign() {
+    if (!signature) {
+      signature = document.createElement('canvas');
+      signature.id = 'aurora-signature';
+      signature.setAttribute('role', 'img');
+      signature.setAttribute('aria-label', '悦饼');
+      pen = signature.getContext('2d');
+      const mask = document.createElement('canvas');
+      mask.width = 360; mask.height = 180;
+      const ink = mask.getContext('2d', {willReadFrequently: true});
+      // Custom paths for 悦 and 饼. The mask never depends on installed CJK
+      // fonts, font loading, text metrics or a remote font service.
+      ink.lineJoin = ink.lineCap = 'round';
+      ink.translate(20, 20);
+      function strokes(width, path) {
+        ink.lineWidth = width;
+        ink.stroke(new Path2D(path));
+      }
+      strokes(7, 'M14 41 Q14 55 8 66 M40 36 Q47 42 51 52 M64 15 Q74 26 77 34 M114 10 Q107 26 96 36');
+      strokes(9, 'M29 9 Q31 63 28 132 M58 45 L61 82 M102 80 L101 112 Q100 126 111 126 L125 126 Q134 126 135 106');
+      strokes(7, 'M59 46 L122 41 L117 78 M60 80 L120 77 M79 81 Q77 118 43 132');
+      ink.translate(174, 0);
+      strokes(8, 'M30 10 Q21 36 6 54 M21 36 L49 33 L39 51 M28 57 L25 123 Q34 112 48 102');
+      strokes(7, 'M64 14 Q73 23 77 35 M114 9 Q107 24 95 39 M56 45 L126 40 M48 79 L135 73');
+      strokes(9, 'M75 45 C75 89 77 109 52 131 M109 43 Q108 93 110 132');
+      const pixels = ink.getImageData(0, 0, 360, 180).data;
+      grains = [];
+      let seed = 431;
+      const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let y = 0; y < 180; y += 3) for (let x = 0; x < 360; x += 3) {
+        const u = x + 3 * random(), v = y + 3 * random();
+        if (pixels[4 * (Math.floor(v) * 360 + Math.floor(u)) + 3] < 80) continue;
+        const dust = random() < .1;
+        grains.push({
+          x: .54 + .92 * u / 360, y: .29 + .46 * v / 180,
+          phase: random() * 6.283, delay: 230 * u / 360 + 160 * random(),
+          width: .75 + random() * .66, drift: dust ? .02 : .0015,
+          color: ['#eec58b','#fff0c9','#ffe2ae','#fffbeb'][Math.floor(random() * 4)]
+        });
+      }
+      dome.append(signature);
+      sizeInk();
+    }
+    dome.setAttribute('aria-label', '悦饼。轻点玻璃半圆返回主页，左右拖动或按方向键旋转圣诞树。');
+    birth = performance.now();
+    lastPaint = 0;
+    drawName(birth);
+  }
+
+  function sizeInk() {
+    if (!signature) return;
+    const scale = Math.max(1, Math.ceil(radius * Math.min(2, devicePixelRatio || 1)));
+    signature.width = 2 * scale;
+    signature.height = scale;
+    pen.setTransform(scale / radius, 0, 0, scale / radius, 0, 0);
+    lastPaint = 0;
+  }
+
+  function drawName(now) {
+    if (!signature || (lastPaint && now - lastPaint < 33)) return;
+    lastPaint = now;
+    const clock = motion.matches ? 1 : now / 1000;
+    pen.clearRect(0, 0, radius * 2, radius);
+    const scale = radius / 183;
+    for (const dot of grains) {
+      const t = motion.matches ? 1 : Math.min(1, (now - birth - dot.delay) / 560);
+      if (t <= 0) continue;
+      const p = t * t * (3 - 2 * t), arc = Math.sin(p * Math.PI);
+      const phase = dot.phase;
+      const x = dot.x + (1 - p) * (.22 * Math.cos(phase) + 1 - dot.x)
+        + .11 * arc * Math.sin(phase) + dot.drift * Math.sin(clock * .67 + phase);
+      const y = dot.y + (1 - p) * (.78 - dot.y) - .18 * arc
+        + dot.drift * Math.cos(clock * .53 + phase);
+      const shimmer = (.5 + .5 * Math.sin(clock * 1.35 + 4 * phase)) ** 6;
+      pen.globalAlpha = Math.min(1, 5 * p) * (.54 + .26 * shimmer) * (dot.drift > .01 ? .55 : 1);
+      pen.fillStyle = dot.color;
+      pen.beginPath();
+      pen.arc(x * radius, y * radius, Math.max(.36, dot.width * scale * (.78 + .25 * shimmer)), 0, 2 * Math.PI);
+      pen.fill();
+    }
+  }
+
+  function cancel() {
+    clearTimeout(timer);
+    press = undefined;
+  }
+
+  function resize() {
+    cancel();
+    radius = Math.max(1, treeArcLayout(root.clientWidth, root.clientHeight).radius);
+    dome.style.height = radius + 'px';
+    dome.style.width = radius * 2 + 'px';
+    sizeInk();
+    if (signature) drawName(performance.now());
+  }
+
+  function inside(x, y) {
+    return y <= root.clientHeight && Math.hypot(x - root.clientWidth / 2, y - root.clientHeight) <= radius;
+  }
+
+  function back() {
+    if (parent !== window) parent.postMessage({type:'aurora:close'}, location.origin === 'null' ? '*' : location.origin);
+  }
+
+  function rotate(angle) {
+    yaw = (yaw + angle) % (2 * Math.PI);
+    // Reduced motion has no animation loop; redraw only on deliberate input.
+    if (motion.matches && redraw && !redrawId) redrawId = requestAnimationFrame(() => {
+      redrawId = 0;
+      if (motion.matches) redraw();
+    });
+  }
+
+  function hold() {
+    if (!press?.eligible || press.held) return;
+    press.held = true;
+    sign();
+  }
+
+  function begin(id, x, y, eligible) {
+    press = {id, x, y, eligible, at: performance.now(), held:false, moved:false, lastX:x};
+    if (eligible) timer = setTimeout(hold, holdMs);
+  }
+
+  function finish() {
+    if (!press) return;
+    if (performance.now() - press.at >= holdMs) hold();
+    const tap = press.eligible && !press.held;
+    cancel();
+    if (tap) back();
+  }
+
+  function move(event) {
+    if (!press || press.id !== event.pointerId || press.held) return;
+    const dx = event.clientX - press.x, dy = event.clientY - press.y;
+    if (press.eligible && !inside(event.clientX, event.clientY)) {
+      press.eligible = false;
+      clearTimeout(timer);
+    }
+    if (!press.moved && Math.hypot(dx, dy) > slop) {
+      press.moved = true;
+      press.eligible = false;
+      clearTimeout(timer);
+      if (Math.abs(dx) <= Math.abs(dy)) { cancel(); return; }
+    }
+    if (!press.moved) return;
+    const span = Math.min(root.clientWidth, root.clientHeight * .86);
+    rotate((event.clientX - press.lastX) * Math.PI / Math.max(1, span));
+    press.lastX = event.clientX;
+  }
+
+  root.addEventListener('contextmenu', e => e.preventDefault());
+  // On instant close (reduced motion) no compatibility click should reach
+  // whatever has just been revealed beneath the former frame.
+  root.addEventListener('touchend', event => {
+    if (event.cancelable) event.preventDefault();
+  }, {passive:false});
+  root.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || press) { cancel(); return; }
+    if (event.button !== 0) return;
+    // A tap on the sky shouldn't strand keyboard users on the document body.
+    event.preventDefault();
+    dome.classList.add('from-pointer');
+    dome.focus({preventScroll:true});
+    begin(event.pointerId, event.clientX, event.clientY, inside(event.clientX, event.clientY));
+    if (event.isTrusted) root.setPointerCapture(event.pointerId);
+  });
+  root.addEventListener('pointermove', move);
+  root.addEventListener('pointerup', event => {
+    move(event);
+    if (press?.id === event.pointerId) finish();
+  });
+  for (const name of ['pointercancel','lostpointercapture']) {
+    root.addEventListener(name, event => { if (press?.id === event.pointerId) cancel(); });
+  }
+  dome.addEventListener('keydown', event => {
+    dome.classList.remove('from-pointer');
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      cancel();
+      rotate(event.key === 'ArrowLeft' ? -.18 : .18);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!event.repeat && !press) begin(event.key, 0, 0, true);
+    }
+  });
+  dome.addEventListener('keyup', event => {
+    if (press?.id === event.key) { event.preventDefault(); finish(); }
+  });
+  dome.addEventListener('blur', () => {
+    dome.classList.remove('from-pointer');
+    if (typeof press?.id === 'string') cancel();
+  });
+  dome.addEventListener('click', event => {
+    // Keyboard and real pointer actions use the explicit gesture paths above.
+    if (event.detail === 0 && !event.pointerType && !press) back();
+  });
+  window.addEventListener('blur', cancel);
+  document.addEventListener('visibilitychange', cancel);
+  window.addEventListener('resize', resize);
+  resize();
+  return {
+    update() { if (signature) drawName(performance.now()); return yaw; },
+    set redraw(fn) { redraw = fn; }
+  };
+})();
+
 // Both renderers share the landing circle and its radial margins, in CSS pixels.
 // The door into the tree uses the home page's resting prism, not a new control.
 function treeArcLayout(w, h, aspect = 5.92) {
@@ -5058,7 +5299,9 @@ function startCompatibleTree(canvas) {
   }
 
   function drawTree(ctx, tree, t, project, scale) {
+    const turn = treeGesture.update();
     if (t < 4.7) return;
+    const cosine = Math.cos(turn), sine = Math.sin(turn);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     for (const p of tree) {
@@ -5073,10 +5316,11 @@ function startCompatibleTree(canvas) {
         z = u * z + Math.sin(curl) * spread;
         y = 1.02 + u * (y - 1.02) + .11 * arc;
       }
-      const at = project(x, y, z);
+      const depth = z * cosine - x * sine;
+      const at = project(x * cosine + z * sine, y, depth);
       const width = Math.max(.65, scale * p.size);
       const pulse = .79 + .21 * Math.sin(t * 1.8 + p.seed * 32);
-      const alpha = Math.min(1, u * 6) * pulse * (.72 + .65 * z);
+      const alpha = Math.min(1, u * 6) * pulse * (.72 + .65 * depth);
       ctx.fillStyle = p.color;
       if (p.glow) {
         ctx.globalAlpha = alpha * .12;
@@ -5353,6 +5597,7 @@ function startCompatibleTree(canvas) {
     paint(performance.now());
   }
 
+  treeGesture.redraw = () => paint(performance.now());
   resize();
   window.addEventListener('resize', resize);
   motion.addEventListener('change', resize);
@@ -7725,10 +7970,13 @@ const prism = createTreePrism(THREE, renderer, session);
 const prismSize = {value:new THREE.Vector3(1,1,1)};
 const atmosphere = createStage(scene, prismSize);
 const prelude = createPrelude(scene);
-const comet = createComet(scene, prismSize);
-const pine = createPine(scene);
-const trunk = createTrunk(scene);
-const ornaments = createOrnaments(scene, pine);
+// Rotate the tree itself, never the camera, sky, arc or glass.
+const evergreen = new THREE.Group();
+scene.add(evergreen);
+const comet = createComet(evergreen, prismSize);
+const pine = createPine(evergreen);
+const trunk = createTrunk(evergreen);
+const ornaments = createOrnaments(evergreen, pine);
 const options = new URLSearchParams(window.location.search);
 const requestedFace = options.get('font');
 const setting = options.get('scene');
@@ -7806,6 +8054,9 @@ function frameCamera(t) {
 }
 
 function renderFrame(t) {
+  // Do not swing the camera-tracked ascent. Once it reaches the tip, the
+  // comet traces the garland in the same local coordinates as the lamps.
+  evergreen.rotation.y = treeGesture.update() * ease(FLIGHT_END - .38, FLIGHT_END, t);
   const ratio = renderer.getPixelRatio();
   const viewHeight = frameCamera(t);
   for (const layer of layers) layer.update(t, ratio);
@@ -7851,6 +8102,7 @@ session.onStop(() => {
 });
 observer.observe(canvas);
 
+treeGesture.redraw = session.guard(() => renderFrame(settledTime));
 motionPreference.addEventListener('change', changeMotion);
 
 resize();
