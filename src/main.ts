@@ -93,7 +93,7 @@ function setActive(next:boolean){
   queuedEntry=false;
   if(changed&&next){planetIndex=incoming;hasEntered=true;planets.select(planetIndex);syncObject();}
   active=next;targetY=next?planetY(height):height;targetX=width/2;
-  app.dataset.state=next?'revealed':'rest';orb.setAttribute('aria-label',next?`${planetNames[planetIndex]}. Click to return to the transparent ring`:`Transparent ring. Click to discover ${planetNames[hasEntered?(planetIndex+1)%planetNames.length:2]}`);
+  app.dataset.state=next?'revealed':'rest';orb.setAttribute('aria-label',next?`${planets.objectName}. Click to return to the transparent ring`:`Transparent ring. Click to discover ${planetNames[hasEntered?(planetIndex+1)%planetNames.length:2]}`);
   orb.title=next?'Click: transparent ring · Long press or O: gather into orbit':'Click to discover the next planet';
   if(!next){orbit=false;setCoverOrbitMode(false);orb.setAttribute('aria-pressed','false');clearHold();planets.cancelFootball();}
   $('#back').setAttribute('aria-label',next?'Back to start':'Replay opening animation');
@@ -239,7 +239,14 @@ function endDrag(e:PointerEvent){
   if(e.type==='pointercancel'){cancelSceneGesture();return;}
   clearHold();
   dragging=false;pointer=null;if(app.hasPointerCapture(e.pointerId))app.releasePointerCapture(e.pointerId);
-  if(moved)setActive(targetY<(planetY(height)+height)/2);else{if(!held)sceneTap(e);targetY=active?planetY(height):height;targetX=width/2;}
+  if(moved)setActive(targetY<(planetY(height)+height)/2);
+  else{
+    if(!held)sceneTap(e);
+    targetY=active?planetY(height):height;targetX=width/2;
+    // Tiny movement during a hold still changed x/y. With no release
+    // spring in reduced motion, put the body back on its actual anchor.
+    if(reduced){x=targetX;y=targetY;vx=vy=0;}
+  }
 }
 orb.addEventListener('contextmenu',e=>e.preventDefault());
 app.addEventListener('dblclick',e=>{
@@ -247,8 +254,11 @@ app.addEventListener('dblclick',e=>{
   if(active&&e instanceof MouseEvent&&(!el.closest('a,button')||el===orb))doubleSceneTap(e.clientX,e.clientY);
 });
 document.addEventListener('touchend',e=>{
-  if(aurora.open||(e.target instanceof Element&&e.target.closest('#tree-toggle'))){lastTouchEnd=0;return;}
-  const now=performance.now();if(e.touches.length===0&&now-lastTouchEnd<300)e.preventDefault();lastTouchEnd=now;
+  // Two quick native button/link activations are not a double zoom.
+  if(aurora.open||(e.target instanceof Element&&e.target.closest('button,a'))){lastTouchEnd=0;return;}
+  const now=performance.now();
+  if(e.cancelable&&e.touches.length===0&&lastTouchEnd&&now-lastTouchEnd<300)e.preventDefault();
+  lastTouchEnd=now;
 },{passive:false});
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchstart',e=>{
@@ -263,8 +273,10 @@ app.addEventListener('pointerup',endDrag);app.addEventListener('pointercancel',e
 app.addEventListener('lostpointercapture',e=>{if(e.pointerId===pointer)cancelSceneGesture();});
 app.addEventListener('wheel',e=>{if(blueprint.active)return;e.preventDefault();if(Math.abs(e.deltaY)>12)setActive(e.deltaY>0);},{passive:false});
 window.addEventListener('keydown',e=>{
-  if(aurora.open)return;
-  if(e.key.toLowerCase()==='o'&&active&&!blueprint.active){e.preventDefault();toggleOrbit();return;}
+  if(aurora.open||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key.toLowerCase()==='o'&&active&&!blueprint.active){
+    e.preventDefault();if(!e.repeat)toggleOrbit();return;
+  }
   if(e.key==='Escape'){if(blueprint.active)blueprint.finish();else setActive(false);return;}
   if(blueprint.active||document.activeElement?.matches('button,a'))return;
   if(['ArrowUp','Enter',' '].includes(e.key)){e.preventDefault();setActive(true);}

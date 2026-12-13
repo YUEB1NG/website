@@ -12,7 +12,7 @@
     </style>
     <meta name="theme-color" content="#245fe3" />
     <script>(function(){var t=matchMedia('(prefers-color-scheme: dark)').matches?'night':'day';try{var saved=localStorage.getItem('yueb1ng-theme');if(saved==='night'||saved==='day')t=saved}catch(e){}var opening=!matchMedia('(prefers-reduced-motion: reduce)').matches;var color=opening?'#245fe3':t==='day'?'#f4f6fa':'#000000';document.documentElement.dataset.theme=t;document.documentElement.dataset.opening=String(opening);document.documentElement.style.backgroundColor=color;document.documentElement.style.colorScheme=t==='day'?'light':'dark';document.querySelector('meta[name="theme-color"]').content=color})()</script>
-    <script>window.addEventListener('wabi:load-failed',function(){var root=document.documentElement;root.dataset.loadFailed='true';root.dataset.opening='false';var color=root.dataset.theme==='night'?'#000000':'#f4f6fa';root.style.backgroundColor=color;document.body.style.backgroundColor=color;document.querySelector('meta[name="theme-color"]').content=color;var sheet=document.getElementById('blueprint');if(sheet)sheet.hidden=true;var app=document.getElementById('wabi');if(app){app.inert=true;app.hidden=true}var panel=document.getElementById('site-fallback');panel.hidden=false;if(!navigator.onLine){document.getElementById('fallback-title').textContent='You’re offline';document.getElementById('fallback-description').textContent='Reconnect, then return to your little universe.'}document.getElementById('fallback-title').focus()});window.addEventListener('error',function(event){if(event.target instanceof HTMLScriptElement&&event.target.type==='module')window.dispatchEvent(new Event('wabi:load-failed'))},true);window.addEventListener('webglcontextlost',function(){window.dispatchEvent(new Event('wabi:load-failed'))},true)</script>
+    <script>window.addEventListener('wabi:load-failed',function(){var root=document.documentElement;root.dataset.loadFailed='true';root.dataset.opening='false';var color=root.dataset.theme==='night'?'#000000':'#f4f6fa';root.style.backgroundColor=color;document.body.style.backgroundColor=color;document.querySelector('meta[name="theme-color"]').content=color;var sheet=document.getElementById('blueprint');if(sheet)sheet.hidden=true;var app=document.getElementById('wabi');if(app){app.inert=true;app.hidden=true}var panel=document.getElementById('site-fallback');panel.hidden=false;if(!navigator.onLine){document.getElementById('fallback-title').textContent='You’re offline';document.getElementById('fallback-description').textContent='Reconnect, then return to your little universe.'}document.getElementById('fallback-title').focus()});window.addEventListener('error',function(event){if(event.target instanceof HTMLScriptElement&&event.target.type==='module')window.dispatchEvent(new Event('wabi:load-failed'))},true);</script>
     <title>YUEB1NG</title>
     <meta name="description" content="Hi There. I’m YUEB1NG · 悦饼. Learn, build and share." />
     <link rel="canonical" href="https://yueb1ng.com/" />
@@ -103,7 +103,14 @@
       var app=document.getElementById('wabi'),hint=document.getElementById('loading-hint');
       var slow=setTimeout(function(){if(app.getAttribute('aria-busy')==='true')hint.hidden=false},4000);
       var stalled=setTimeout(function(){if(app.getAttribute('aria-busy')==='true')window.dispatchEvent(new Event('wabi:load-failed'))},35000);
-      function done(){clearTimeout(slow);clearTimeout(stalled);hint.hidden=true;app.setAttribute('aria-busy','false')}
+      // A startup loss is fatal. Once ready, each renderer handles its own
+      // recovery without permanently hiding the already interactive site.
+      function startupLoss(){window.dispatchEvent(new Event('wabi:load-failed'))}
+      window.addEventListener('webglcontextlost',startupLoss,true);
+      function done(){
+        window.removeEventListener('webglcontextlost',startupLoss,true);
+        clearTimeout(slow);clearTimeout(stalled);hint.hidden=true;app.setAttribute('aria-busy','false')
+      }
       window.addEventListener('wabi:scene-ready',done,{once:true});
       window.addEventListener('wabi:load-failed',done,{once:true});
     })()</script>
