@@ -135,30 +135,37 @@ html[data-opening=true] .loading-hint{color:#fff;background:var(--blue);padding:
 @media(orientation:landscape){#aurora-drift{top:60%}}
 #aurora-dialog[aria-busy] #aurora-drift{opacity:1}
 #aurora-drift i{
-  position:absolute;left:0;top:0;width:2px;height:2px;border-radius:50%;background:#d6e9e3;
-  box-shadow:0 0 4px 1px #9fcebf70, -5px 4px 0 -.25px #bad9ddc9, 3px 6px 0 -.5px #c5a77d,
-    1px 11px 1px #9fb5ae99, -8px 10px 0 -.6px #d6e4e08a, 9px -7px 0 -.4px #c5a77daa
+  position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:#f3ffff;
+  box-shadow:0 0 4px 1px #b2e5ffbb,0 0 12px 3px #95d6ff48,
+    -5px 3px 0 -.6px #c6eeffe8,-9px -3px 0 -.9px #fff2d7d9,-14px 5px 1px -.45px #a7ceefad,
+    -18px -1px 0 -.8px #d6e4e0ba,6px -6px 0 -.55px #e5c390bb
 }
-#aurora-drift i:nth-child(2){left:-6px;top:-5px;background:#ffe4bc;animation-delay:-.43s}
-#aurora-drift i:nth-child(3){left:5px;top:6px;background:#aad9df;animation-delay:-.86s}
+#aurora-drift i:nth-child(2){left:-8px;top:-5px;background:#ffe4bc;animation-delay:-.46s}
+#aurora-drift i:nth-child(3){left:7px;top:7px;background:#aad9df;animation-delay:-.94s}
 @media(prefers-reduced-motion:no-preference){
   #aurora-dialog[open] #aurora-drift{animation:aurora-arrive .22s .26s ease-in backwards}
   #aurora-dialog[open] #aurora-drift i{
-    animation-name:aurora-rise;animation-duration:1.32s;animation-timing-function:linear;animation-iteration-count:infinite;
+    animation-name:aurora-rise;animation-duration:1.44s;animation-timing-function:linear;animation-iteration-count:infinite;
     animation-play-state:paused
+  }
+  #aurora-drift i::before{
+    content:"";position:absolute;right:1px;top:.5px;width:23px;height:2px;
+    background:linear-gradient(90deg,transparent,#bde5fb38 45%,#e6f9ffb8);
+    border-radius:85% 15% 15% 85%
   }
   /* Freeze at the exact last positions under the incoming first frame. */
   #aurora-dialog[aria-busy] #aurora-drift i{animation-play-state:running}
 }
 @keyframes aurora-arrive{from{opacity:0}}
 @keyframes aurora-rise{
-  0%{transform:translate3d(-9px,31px,0) scale(.52);opacity:0}
-  18%{transform:translate3d(-19px,23px,0) scale(.79);opacity:.55}
-  36%{transform:translate3d(-16px,11px,0) scale(1);opacity:.87}
-  57%{transform:translate3d(2px,-1px,0) scale(1.12);opacity:1}
-  73%{transform:translate3d(16px,-9px,0) scale(.95);opacity:.72}
-  87%{transform:translate3d(19px,-22px,0) scale(.76);opacity:.41}
-  100%{transform:translate3d(11px,-36px,0) scale(.56);opacity:0}
+  0%{transform:translate3d(-8px,35px,0) rotate(-142deg) scale(.4);opacity:0}
+  18%{transform:translate3d(-22px,24px,0) rotate(-112deg) scale(.62);opacity:.5}
+  25%{transform:translate3d(-23px,18px,0) rotate(-68deg) scale(.74);opacity:.7}
+  36%{transform:translate3d(-16px,10px,0) rotate(-32deg) scale(.9);opacity:.9}
+  57%{transform:translate3d(3px,-1px,0) rotate(-26deg) scale(1.12);opacity:1}
+  73%{transform:translate3d(19px,-10px,0) rotate(-42deg) scale(.9);opacity:.76}
+  85%{transform:translate3d(23px,-23px,0) rotate(-92deg) scale(.68);opacity:.43}
+  100%{transform:translate3d(13px,-39px,0) rotate(-138deg) scale(.4);opacity:0}
 }
 #aurora-frame{background:#000;color-scheme:dark;position:absolute;inset:0;width:100%;height:100%;border:0;outline:none;pointer-events:none;opacity:0;transition:opacity .18s var(--settle)}
 #aurora-frame.ready{opacity:1;pointer-events:auto;transition-duration:.24s}
