@@ -36,9 +36,12 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
     clearTimeout(timer);
     // Keep our outgoing image only until the underlying prism starts rising.
     travel(false);
-    if(frame?.classList.contains('ready')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if(frame?.classList.contains('ready')){
       frame.classList.remove('ready');
-      timer=window.setTimeout(finish,200);
+      // Touch WebViews can dispatch a synthetic mouse click after pointerup.
+      // Even with the fade disabled, keep the transparent shield for that click.
+      const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      timer=window.setTimeout(finish,reduce?60:200);
     }else finish();
     if(history.state?.aurora===historyKey)history.back();
   }
