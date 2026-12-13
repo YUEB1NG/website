@@ -4622,37 +4622,76 @@ const treeGesture = (() => {
       signature = document.createElement('canvas');
       signature.setAttribute('aria-hidden', 'true');
       pen = signature.getContext('2d');
-      const mask = document.createElement('canvas');
-      mask.width = 360; mask.height = 180;
-      const ink = mask.getContext('2d', {willReadFrequently: true});
-      // Custom paths for 悦 and 饼. The mask never depends on installed CJK
-      // fonts, font loading, text metrics or a remote font service.
-      ink.lineJoin = ink.lineCap = 'round';
-      ink.translate(20, 20);
-      function strokes(width, path) {
-        ink.lineWidth = width;
-        ink.stroke(new Path2D(path));
-      }
-      strokes(7, 'M14 41 Q14 55 8 66 M40 36 Q47 42 51 52 M64 15 Q74 26 77 34 M114 10 Q107 26 96 36');
-      strokes(9, 'M29 9 Q31 63 28 132 M58 45 L61 82 M102 80 L101 112 Q100 126 111 126 L125 126 Q134 126 135 106');
-      strokes(7, 'M59 46 L122 41 L117 78 M60 80 L120 77 M79 81 Q77 118 43 132');
-      ink.translate(174, 0);
-      strokes(8, 'M30 10 Q21 36 6 54 M21 36 L49 33 L39 51 M28 57 L25 123 Q34 112 48 102');
-      strokes(7, 'M64 14 Q73 23 77 35 M114 9 Q107 24 95 39 M56 45 L126 40 M48 79 L135 73');
-      strokes(9, 'M75 45 C75 89 77 109 52 131 M109 43 Q108 93 110 132');
-      const pixels = ink.getImageData(0, 0, 360, 180).data;
-      grains = [];
+      // Original running-hand ligatures for 悦饼. Like sampleHandLettering,
+      // sample along the pen, not across a filled text mask. Hairlines and
+      // pressure changes survive even when no Chinese font is installed.
+      const strokes = [
+        // 忄. A small entry flick and a long, slightly bowed downstroke.
+        [4,46, 1,57, 9,49, 11,38],
+        [12,42, 25,26, 28,8, 24,13, 21,16, 23,45, 16,74, 15,79, 19,67, 21,63],
+        [23,32, 29,33, 33,39, 32,41],
+        // 兑. The loose bottom curve leads into the next character.
+        [38,20, 40,22, 43,30, 45,27],
+        [63,13, 65,15, 58,23, 48,30],
+        [33,35, 36,36, 38,50, 38,53],
+        [35,38, 69,21, 67,29, 60,42, 58,46, 56,48, 53,48],
+        [39,51, 42,49, 61,42, 62,45, 61,46, 53,47, 46,48,
+          48,58, 39,70, 26,74, 16,76, 32,65, 39,63],
+        [54,47, 45,76, 64,71, 75,54, 81,44, 71,49, 69,57],
+        // 饣. One looping movement then the rising foot of the radical.
+        [75,47, 83,40, 102,9, 94,11, 90,12, 87,25, 85,31,
+          98,22, 110,24, 96,36],
+        [88,38, 93,41, 78,73, 88,62, 91,59, 94,55, 99,52],
+        // 并. Two quick pen lifts, crossing strokes and an open exit flourish.
+        [106,15, 109,15, 112,23, 113,23],
+        [137,7, 136,14, 128,23, 118,28],
+        [100,32, 105,36, 130,21, 142,26],
+        [100,48, 104,52, 139,34, 153,40],
+        [115,33, 116,47, 110,66, 96,72, 92,75, 98,67, 102,65],
+        [133,28, 133,31, 128,60, 130,70, 132,83, 149,61, 159,56,
+          177,44, 175,59, 155,66, 131,76, 92,78, 80,86]
+      ];
+      const vertices = [];
       let seed = 431;
       const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      for (let y = 0; y < 180; y += 3) for (let x = 0; x < 360; x += 3) {
-        const u = x + 3 * random(), v = y + 3 * random();
-        if (pixels[4 * (Math.floor(v) * 360 + Math.floor(u)) + 3] < 80) continue;
-        const dust = random() < .1;
+      for (const stroke of strokes) {
+        let x = stroke[0], y = stroke[1], gap = .3;
+        for (let i = 2; i < stroke.length; i += 6) {
+          const [x0,y0,x1,y1,x2,y2,x3,y3] = stroke.slice(i-2,i+6);
+          for (let j = 1; j <= 20; j++) {
+            const t = j / 20, s = 1 - t;
+            const u = s*s*s*x0+3*s*s*t*x1+3*s*t*t*x2+t*t*t*x3;
+            const v = s*s*s*y0+3*s*s*t*y1+3*s*t*t*y2+t*t*t*y3;
+            const dx = u - x, dy = v - y, length = Math.hypot(dx,dy);
+            while (length && gap <= length) {
+              const pressure = Math.max(0, dy / length);
+              const spread = (random() - .5) * (.53 + 1.42 * pressure);
+              const px = x + (dx*gap - dy*spread) / length;
+              const py = y + (dy*gap + dx*spread) / length;
+              vertices.push([px+.26*(46-py), py]);
+              gap += (1.39 + .89 * random()) / (1 + .19 * pressure);
+            }
+            gap -= length;
+            x = u; y = v;
+          }
+        }
+      }
+      // The same 16% loose dust, temperature and soft ivory highlights as
+      // the English lettering. These are its gold/ivory tints after the
+      // scene's ACES output pass; Canvas paints directly into sRGB.
+      const palette = ['#d4c4ad','#d8cbb6','#d9d2c5','#dcd6c9','#dedad2'];
+      grains = [];
+      for (let i = 0; i < Math.floor(vertices.length * 1.16); i++) {
+        const dust = i >= vertices.length;
+        const index = dust ? Math.floor(random() * vertices.length) : i;
+        const [u,v] = vertices[index];
+        const warmth = random(), strength = random(), rare = random() > .92;
         grains.push({
-          x: .54 + .92 * u / 360, y: .29 + .46 * v / 180,
-          phase: random() * 6.283, delay: 230 * u / 360 + 160 * random(),
-          width: .75 + random() * .66, drift: dust ? .02 : .0015,
-          color: ['#eec58b','#fff0c9','#ffe2ae','#fffbeb'][Math.floor(random() * 4)]
+          x: .54 + .92*u/168, y: .26 + .5*v/90,
+          phase: random() * 6.283, delay: 235 * index/vertices.length + 85 * random(),
+          width: .5*(1.15+1.02*strength), drift: dust ? .021 : .0016,
+          warmth, strength, rare,
+          color: rare ? '#ede8de' : palette[Math.floor(warmth * palette.length)]
         });
       }
       dome.append(signature);
@@ -4696,12 +4735,20 @@ const treeGesture = (() => {
         + .11 * arc * Math.sin(phase) + dot.drift * Math.sin(clock * .67 + phase);
       const y = dot.y + (1 - p) * (.78 - dot.y) - .18 * arc
         + dot.drift * Math.cos(clock * .53 + phase);
-      const shimmer = (.5 + .5 * Math.sin(clock * 1.35 + 4 * phase)) ** 6;
-      pen.globalAlpha = Math.min(1, 5 * p) * (.54 + .26 * shimmer) * (dot.drift > .01 ? .55 : 1);
+      const shimmer = (.5 + .5 * Math.sin(clock*(1.12+dot.strength) + 4*phase)) ** 6;
+      const glimmer = .58 + .26*dot.warmth + .16*shimmer;
+      pen.globalAlpha = Math.min(1, 5*p) * Math.min(1,.32+.85*glimmer) * (dot.drift > .01 ? .54 : 1);
       pen.fillStyle = dot.color;
+      const light = dot.rare && dot.strength > .74;
+      if (light) {
+        pen.shadowColor = 'rgba(255,232,199,.91)';
+        pen.shadowBlur = signature.height * .033;
+      }
       pen.beginPath();
-      pen.arc(x * radius, y * radius, Math.max(.36, dot.width * scale * (.78 + .25 * shimmer)), 0, 2 * Math.PI);
+      const nib = dot.width * (1 + (dot.rare ? .32*shimmer : 0));
+      pen.arc(x * radius, y * radius, Math.max(.43, nib * scale), 0, 2 * Math.PI);
       pen.fill();
+      if (light) pen.shadowBlur = 0;
     }
   }
 
