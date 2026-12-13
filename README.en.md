@@ -14,7 +14,7 @@
 
 ## Three lines worth tapping
 
-**Hi There.** Tap the greeting. The planet sinks back into the glass dome and a Christmas tree lights up under the aurora. Tap the tree to change its colours, double-tap to replay, or drag sideways to turn it. Hold the dome to reveal 悦饼. Double-tap the signature to switch between Chinese and English, or tap the clear glass to return to your planet or football.
+**Hi There.** Tap the greeting. The planet sinks back into the glass dome and a Christmas tree lights up under the aurora. Tap the tree to watch colour sweep from the tip down. Double-tap to replay, or drag to turn the tree up to 54° either way. Hold the dome to reveal 悦饼. Double-tap the signature to switch between Chinese and English, or tap the clear glass to return to your planet or football.
 
 **I’m YUEB1NG.** Reveal the blurred name. In a few seconds my avatar takes its place. Tap it to switch between daylight and a starry night. The site remembers your choice.
 
@@ -73,7 +73,7 @@ The build writes the static frontend to `dist/client/` and the Worker to `dist/s
 - [Aliyun](deploy/aliyun/README.md): the main site uses a Node.js adapter, local storage and a server timer set to midnight in Asia/Shanghai. [Umami setup](deploy/umami/README.md)
 - [Cloudflare](docs/DEPLOY.md): the alternative Worker + R2 setup needs a `BUCKET` binding, a server-side `PLAYLIST_UPDATER_TOKEN` secret and a separate scheduler. [Playlist refresh](docs/playlist-refresh.md)
 
-[Tree gestures and rendering checks](docs/development/review-20261213-aurora-round3.md) · [Tree interactions and cover motion](docs/development/review-20261213-aurora-round2.md) · [Showcase notes](docs/development/review-20261213-showcase.md) · [Local tree checks](docs/development/review-20261213-aurora.md) · [Earlier production checks](docs/development/release-20261213.md) · [Development archive](docs/development/README.md)
+[Tree colour, tab recovery and link previews](docs/development/review-20261213-aurora-round4.md) · [Tree gestures and rendering checks](docs/development/review-20261213-aurora-round3.md) · [Tree interactions and cover motion](docs/development/review-20261213-aurora-round2.md) · [Showcase notes](docs/development/review-20261213-showcase.md) · [Local tree checks](docs/development/review-20261213-aurora.md) · [Earlier production checks](docs/development/release-20261213.md) · [Development archive](docs/development/README.md)
 
 [Contributing](CONTRIBUTING.md) · [Credits](SOURCES.md) · [Asset notices](docs/ASSET-NOTICES.md). Fonts, artwork, maps and third-party code retain their own terms. This repository does not grant a blanket MIT license.
 

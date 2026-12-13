@@ -14,7 +14,7 @@
 
 ## 这三行字里藏着什么？
 
-**Hi There.**　点这句问候，星球会落回底部，变成玻璃半球。轻点圣诞树换色，双击重播，左右拖动旋转。长按半球写出「悦饼」，双击署名切换中英文，轻点空白玻璃回到刚才的星球或足球。
+**Hi There.**　点这句问候，星球会落回底部，变成玻璃半球。轻点树冠，星尘从树尖到树底依次换色。双击重播，左右拖动各可转 54°。长按半球写出「悦饼」，双击署名切换中英文，轻点空白玻璃回到刚才的星球或足球。
 
 **I’m YUEB1NG.**　点开模糊的名字，等几秒，它就会变成我的头像。点头像切换白天和星夜，下一次打开仍会沿用你的选择。
 
@@ -73,7 +73,7 @@ npm run preview
 - [阿里云](deploy/aliyun/README.md)：主站采用 Node.js 适配层和本地存储，服务器定时器按北京时间零点刷新歌单。[Umami 配置](deploy/umami/README.md)
 - [Cloudflare](docs/DEPLOY.md)：可选 Worker + R2 方案。需另行配置 `BUCKET`、服务端密钥 `PLAYLIST_UPDATER_TOKEN` 和调度器。[歌单刷新机制](docs/playlist-refresh.md)
 
-[极光树手势与全站渲染复核](docs/development/review-20261213-aurora-round3.md) · [极光树交互与封面动画](docs/development/review-20261213-aurora-round2.md) · [展示页记录](docs/development/review-20261213-showcase.md) · [极光树本地验收](docs/development/review-20261213-aurora.md) · [此前的正式站验证](docs/development/release-20261213.md) · [历史开发记录](docs/development/README.md)
+[极光树换色、切屏恢复与分享预览](docs/development/review-20261213-aurora-round4.md) · [极光树手势与全站渲染复核](docs/development/review-20261213-aurora-round3.md) · [极光树交互与封面动画](docs/development/review-20261213-aurora-round2.md) · [展示页记录](docs/development/review-20261213-showcase.md) · [极光树本地验收](docs/development/review-20261213-aurora.md) · [此前的正式站验证](docs/development/release-20261213.md) · [历史开发记录](docs/development/README.md)
 
 [贡献指南](CONTRIBUTING.md) · [来源与署名](SOURCES.md) · [素材许可](docs/ASSET-NOTICES.md)。字体、封面、地图和第三方代码各有许可，仓库公开不代表它们全部采用 MIT。
 
