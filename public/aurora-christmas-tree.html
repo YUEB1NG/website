@@ -5014,6 +5014,7 @@ function treeArcLayout(w, h, aspect = 5.92) {
 const TREE_DROP = 29;
 // Linear-light tints, from the skirt to the tip. Each grain keeps its own
 // illumination. The fir/berry scheme deliberately sits below the pastel ones.
+const FIR_PALETTE = 6;
 const TREE_PALETTES = [
   null, // Untouched silver
   [[1.85,.58,.88], [1.98,.56,.91], [1.82,.65,1.04], [1.76,.73,1.14]], // Sakura
@@ -5021,9 +5022,14 @@ const TREE_PALETTES = [
   [[.75,.49,2.60], [1.16,.54,2.30], [2.03,.54,1.21], [2.18,.63,.90]], // Rose + violet
   [[.35,.88,2.04], [.34,1.08,1.74], [.38,1.36,1.21], [.63,1.32,1.14]], // Glacier + mint
   [[1.94,.79,.31], [1.83,.85,.43], [1.61,.99,.62], [1.47,1.08,.81]], // Champagne
-  [[.17,.78,.46], [.25,.90,.48], [1.34,.27,.29], [1.54,.34,.33]], // Fir + cranberry
+  [[.17,.69,.44], [.25,.86,.53], [.31,.91,.59], [.46,.97,.72]], // Frosted fir
   [[.42,.94,2.41], [.31,1.33,.84], [2.14,.67,.49], [1.27,.49,2.54]] // Aurora
-];
+].map(stops => stops && stops.map(([r,g,b]) => {
+  // Take a little chroma out without brightening the tree. Use identical
+  // linear-light tints on the GPU and in the precomputed fallback swatches.
+  const pearl = .22*r + .71*g + .07*b;
+  return [r,g,b].map(c => .80*c + .20*pearl);
+}));
 
 // Both renderers use the same silhouette, colour order and independent replay
 // clock. The opening camera and the world timeline never seek on double tap.
@@ -5571,7 +5577,9 @@ function startCompatibleTree(canvas) {
       const pulse = .79 + .21 * Math.sin(t * 1.8 + p.seed * 32);
       const rootFade = p.trunk ? smooth(1, 8, ink - at.y) : 1;
       const alpha = Math.min(1, u * 6) * pulse * (.72 + .65 * depth) * rootFade;
-      ctx.fillStyle = p.tones ? p.tones[palette] : p.color;
+      const trim = palette === FIR_PALETTE && p.tones && p.seed > .957;
+      ctx.fillStyle = trim ? (p.seed > .973 ? '#ce6664' : '#f2d9ae')
+        : p.tones ? p.tones[palette] : p.color;
       if (p.glow) {
         ctx.globalAlpha = alpha * .12;
         ctx.beginPath();
@@ -5899,7 +5907,7 @@ const treeProjection = /* glsl */ `
   }
 `;
 const treePigment = /* glsl */ `
-  uniform bool uPaint;
+  uniform bool uPaint, uFir;
   uniform vec3 uTones[4];
   vec3 tintGrain(vec3 source, float y, float seed) {
     if (!uPaint) return source;
@@ -6860,6 +6868,12 @@ const stardustVertex = /* glsl */ `
     float px=mix(3.5+1.75*seed,2.42+1.85*seed,bright);
     px=mix(px,4.6+3.5*seed+.75*aTraveler,gem);
     px=mix(px,2.76+1.07*seed+.34*fiberLight,fiber);
+    // Classic ornaments belong on individual branch tips, not in a red band.
+    if (uFir && gem > .5 && edge > .42) {
+      vec3 glint = seed < .72 ? vec3(1.62,.19,.18) : vec3(1.30,.94,.59);
+      vColor = glint * clamp(aStar.w*flicker,.35,.87);
+      px *= 1.29;
+    }
     float viewScale=clamp(sqrt(uScreenHeight/(780.*uPixelRatio)),.87,1.29);
     vec4 view=modelViewMatrix*vec4(p,1.);
     float viewDepth=projectionMatrix[3][3]<.5 ? clamp(15./max(2.,-view.z),.78,1.30) : 1.;
@@ -6956,6 +6970,7 @@ function makeDew(lights,uniforms) {
         float crest=dewCrest(position);
         vec3 dewTint=mix(vec3(.81,1.06,1.25),vec3(1.12,.96,1.18),smoothstep(.70,.93,aTiming.y));
         vColor=tintGrain(mix(vColor,dewTint,crest),position.y,aTiming.y);
+        if (uFir) vColor = aTiming.y < .65 ? vec3(1.49,.22,.21) : vec3(1.41,1.,.66);
         vIntensity+=crest*aStyle.y*(.9+.8*aTiming.y);
         vec3 p=position;
         gl_PointSize=max(1.,aStyle.x*uPixelRatio*(1.+.36*crest)*clamp(sqrt(uScreenHeight/(780.*uPixelRatio)),0.79,1.36));
@@ -6984,7 +6999,7 @@ function createPine(scene) {
   const {stars,lights,twigTips}=scatterCrown(random,window.innerWidth<700);
   const uniforms={
     uTime:{value:0},uProgress:{value:0},uPixelRatio:{value:1},uScreenHeight:{value:800},
-    uTreeFrame:treeFrame,uPaint:{value:false},
+    uTreeFrame:treeFrame,uPaint:{value:false},uFir:{value:false},
     uTones:{value:Array.from({length:4}, () => new THREE.Vector3())}
   };
   let lastPalette = 0;
@@ -7006,6 +7021,7 @@ function createPine(scene) {
         lastPalette = palette;
         const colors = TREE_PALETTES[palette];
         uniforms.uPaint.value = !!colors;
+        uniforms.uFir.value = palette === FIR_PALETTE;
         if (colors) colors.forEach((rgb,i) => uniforms.uTones.value[i].fromArray(rgb));
       }
       uniforms.uTime.value=time;
