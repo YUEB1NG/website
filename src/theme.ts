@@ -7,9 +7,10 @@ try{const saved=localStorage.getItem(key);if(saved==='night'||saved==='day')manu
 let selected:Theme=manual??(systemTheme.matches?'night':'day');
 export function syncTheme(){
   selected=manual??(systemTheme.matches?'night':'day');
-  const page=selected==='day'?'#f4f6fa':'#000000';
+  const night='#000000';
+  const page=selected==='day'?'#f4f6fa':night;
   // The browser backing follows the top edge of the opening sheet, then the page.
-  const color=document.documentElement.dataset.aurora==='true'?'#030712':document.documentElement.dataset.opening==='true'?'#245fe3':page;
+  const color=document.documentElement.dataset.aurora==='true'?night:document.documentElement.dataset.opening==='true'?'#245fe3':page;
   document.documentElement.dataset.theme=selected;
   document.documentElement.style.backgroundColor=color;
   document.body.style.backgroundColor=color;

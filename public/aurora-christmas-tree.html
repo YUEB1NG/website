@@ -4,13 +4,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#050b09" />
+    <meta name="theme-color" content="#000000" />
     <meta name="description" content="银蓝色粒子织成圣诞树，星顶点亮夜空中的粒子极光。" />
     <title>极光粒子圣诞树</title>
     <style>
 :root {
   color-scheme: dark;
-  --night: #050b09;
+  --night: #000000;
   --ivory: #e6e7d8;
   --line: rgba(174, 194, 169, 0.26);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -44,7 +44,7 @@ html, body {
   width:100%; height:100%; display:block; pointer-events:none;
 }
 
-body { background: var(--night); }
+html, body { background: var(--night); }
 
 
 .experience {
@@ -54,7 +54,7 @@ body { background: var(--night); }
   overflow: hidden;
   isolation: isolate;
   color: var(--ivory);
-  background: radial-gradient(ellipse at 50% 46%, #12261b 0%, #07120d 43%, #050b09 80%);
+  background: var(--night);
 }
 
 .scene, .vignette { position: absolute; inset: 0; pointer-events: none; }
@@ -63,8 +63,8 @@ body { background: var(--night); }
 .vignette {
   z-index: 1;
   background:
-    linear-gradient(90deg, rgba(4, 7, 15, .34), transparent 24%, transparent 75%, rgba(3, 6, 13, .23)),
-    radial-gradient(ellipse at 50% 44%, transparent 34%, rgba(3, 6, 14, .28) 75%, rgba(2, 4, 12, .66) 100%);
+    linear-gradient(90deg, rgba(0, 0, 0, .34), transparent 24%, transparent 75%, rgba(0, 0, 0, .23)),
+    radial-gradient(ellipse at 50% 44%, transparent 34%, rgba(0, 0, 0, .28) 75%, rgba(0, 0, 0, .66) 100%);
 }
 
 
@@ -86,7 +86,7 @@ body { background: var(--night); }
 
 @media (max-width: 699px) {
   
-  .vignette { background: linear-gradient(to bottom, transparent 68%, rgba(4, 10, 7, .20)); }
+  .vignette { background: linear-gradient(to bottom, transparent 68%, rgba(0, 0, 0, .20)); }
 
 }
 
@@ -5705,7 +5705,7 @@ function startCompatibleTree(canvas) {
 
   function drawSky(ctx, sky, t, w, h, scale, top) {
     const lit = smooth(9.8, 11.4, t);
-    ctx.fillStyle = '#050910';
+    ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, w, h);
     ctx.save();
     if (lit > 0) {
@@ -5715,7 +5715,7 @@ function startCompatibleTree(canvas) {
       ctx.drawImage(sky.veil, -w * .24, h * (.04 + .025 * Math.cos(t * .17)), w * 1.4, h * .76);
       ctx.globalAlpha = lit;
       for (let ridge = 0; ridge < 2; ridge++) {
-        ctx.fillStyle = ridge ? '#050910' : '#09121b';
+        ctx.fillStyle = ridge ? '#000000' : '#09121b';
         ctx.beginPath();
         ctx.moveTo(0, h);
         for (let i = 0; i <= 38; i++) {
@@ -6126,13 +6126,14 @@ function seedDust(count) {
 function createPrelude(scene) {
   const uniforms = {
     t: {value:0}, ratio: {value:Math.min(window.devicePixelRatio || 1, 1.6)},
-    uTreeFrame:treeFrame,
+    uTreeFrame:treeFrame, uOpeningClip:openingClip,
     origin: {value:new THREE.Vector3(...ORIGIN)},
   };
   const material = glowMaterial({
     uniforms, depthTest: true,
     vertexShader: `
       uniform vec4 uTreeFrame;
+      uniform mat4 uOpeningClip;
       uniform float t, ratio;
       uniform vec3 origin;
       attribute vec3 dustColor;
@@ -6165,10 +6166,11 @@ function createPrelude(scene) {
         alpha *= (.82+.58*smoothstep(0.,1.62,t))*(1.-smoothstep(3.10,4.90,t));
         tint = dustColor*(.77+.31*spark) + vec3(.045,.043,.033)*curve;
 
-        vec4 view = modelViewMatrix*vec4(p,1.);
-        gl_Position = projectionMatrix*view;
+        // Only grains that join the comet enter its tracking camera.
+        vec4 world = vec4(p,1.);
+        gl_Position = mix(uOpeningClip*world, projectionMatrix*modelViewMatrix*world, converge);
         gl_Position.y -= converge * uTreeFrame.z * gl_Position.w;
-        float depthScale = clamp(9./max(1.,-view.z),.63,1.38);
+        float depthScale = clamp(9./max(1.,gl_Position.w),.63,1.38);
         gl_PointSize = ratio * max(1.,grain.x*depthScale*(1.-.37*captured));
       }
     `,
@@ -7262,6 +7264,7 @@ function createTrunk(scene) {
 // Each sheet follows the same folds as its grains. Vertical columns shear
 // with altitude and curl back in depth at the turns of the lower rim.
 const curtainField = /* glsl */ `
+  uniform mat4 uSkyClip;
   uniform float uTime, uRadius;
   uniform vec3 uOrigin;
   varying vec3 vTint;
@@ -7341,9 +7344,8 @@ function makeAuroraGrains(uniforms, compact) {
         vSpark=smoothstep(.93,1.,grain.y);
         vLight*=vertical*grain.z*shimmer*(.42+.42*(1.-h)+.45*vSpark);
         vTint*=1.15+.8*vSpark;
-        vec4 view=modelViewMatrix*vec4(world,1.);
-        gl_Position=projectionMatrix*view;
-        float nearView=clamp(39./max(1.,-view.z),.73,1.23);
+        gl_Position=uSkyClip*vec4(world,1.);
+        float nearView=clamp(39./max(1.,gl_Position.w),.73,1.23);
         gl_PointSize=uDpr*nearView*(1.1+1.02*grain.x+2.4*vSpark);
       }`,
     fragmentShader: /* glsl */ `
@@ -7388,7 +7390,7 @@ function makeVeils(uniforms) {
         vec3 world;
         curtain(position,vec2(0.),world,vLight,vTint);
         vCurtain=position;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(world,1.);
+        gl_Position=uSkyClip*vec4(world,1.);
       }`,
     fragmentShader: /* glsl */ `
       uniform float uTime;
@@ -7413,7 +7415,7 @@ function makeVeils(uniforms) {
 }
 
 function createAurora(scene) {
-  const uniforms={uTime:{value:0},uRadius:{value:0},uDpr:{value:1},
+  const uniforms={uSkyClip:skyClip,uTime:{value:0},uRadius:{value:0},uDpr:{value:1},
     uOrigin:{value:new THREE.Vector3(...STAR_POSITION)}};
   const group=new THREE.Group();
   group.add(makeVeils(uniforms),makeAuroraGrains(uniforms,window.innerWidth<700));
@@ -7510,10 +7512,11 @@ function makeSnowGrains(width,height,viewHeight,focusX,focusY) {
 }
 
 function createSpindrift(scene) {
-  const uniforms={uTime:{value:0},uDpr:{value:1},uSize:{value:1}};
+  const uniforms={uSkyClip:skyClip,uTime:{value:0},uDpr:{value:1},uSize:{value:1}};
   const powder=particleCloud(new THREE.BufferGeometry(), glowMaterial({
     uniforms,
     vertexShader:`
+      uniform mat4 uSkyClip;
       uniform float uTime,uDpr,uSize;
       attribute vec4 grain,current;
       varying float power;
@@ -7529,7 +7532,7 @@ function createSpindrift(scene) {
         power=grain.y*reveal*sparkle*mix(1.,loft*loft,grain.w);
         tint=mix(vec3(.17,.29,.31),vec3(.63,.76,.79),grain.x*grain.x);
         gl_PointSize=max(1.,uDpr*uSize*(.95+1.01*grain.x+.16*grain.w));
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_Position=uSkyClip*vec4(p,1.);
       }`,
     fragmentShader:`
       varying float power;
@@ -7800,11 +7803,12 @@ function mountainLayer(scene, wave, peaks, z, front) {
   }
   function material(ink) {
     return new THREE.ShaderMaterial({
-      uniforms:{uRadius:wave,uInk:{value:new THREE.Vector3(...ink)}},
+      uniforms:{uSkyClip:skyClip,uRadius:wave,uInk:{value:new THREE.Vector3(...ink)}},
       transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,
       vertexShader:`
+        uniform mat4 uSkyClip;
         varying vec2 ground;
-        void main(){ground=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+        void main(){ground=position.xz;gl_Position=uSkyClip*vec4(position,1.);}
       `,
       fragmentShader:`
         uniform float uRadius;
@@ -7819,11 +7823,12 @@ function mountainLayer(scene, wave, peaks, z, front) {
   }
   const geometry = pointGeometry(face);
   geometry.setIndex(indices);
-  const body=new THREE.Mesh(geometry,material(front?[.0020,.0031,.0078]:[.0040,.0070,.0145]));
+  const body=new THREE.Mesh(geometry,material(front?[0,0,0]:[.002,.0031,.0078]));
   body.renderOrder=front?-5.5:-5.9;
   const outline = pointGeometry(edges);
   const pencil=new THREE.LineSegments(outline,material(front?[.012,.017,.027]:[.015,.024,.042]));
   pencil.renderOrder=body.renderOrder+.08;
+  body.frustumCulled=pencil.frustumCulled=false;
   scene.add(body,pencil);
   return [body,pencil];
 }
@@ -7831,30 +7836,8 @@ function mountainLayer(scene, wave, peaks, z, front) {
 function createStage(scene, prismSize) {
   const time={value:0}, footTime={value:0};
   const wave={value:0};
-  const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
-    uniforms:{uRadius:wave},
-    depthTest:false,depthWrite:false,
-    vertexShader:`
-      varying vec2 sky;
-      void main(){sky=uv;gl_Position=vec4(position.xy, .999, 1.);}
-    `,
-    fragmentShader:`
-      uniform float uRadius;
-      varying vec2 sky;
-      void main(){
-        vec2 v=(sky-vec2(.49,.49))*vec2(1.4,1.);
-        float pool=exp(-dot(v,v)*3.4);
-        vec3 prelude=mix(vec3(.0030,.0040,.0076),vec3(.0076,.010,.018),pool);
-        float wake=smoothstep(3.,23.,uRadius);
-        float dusk=exp(-pow(abs(sky.y-.52)*3.8,2.));
-        vec3 midnight=mix(vec3(.0025,.0041,.010),vec3(.0065,.013,.030),sky.y);
-        midnight+=vec3(.0048,.011,.016)*dusk;
-        gl_FragColor=vec4(mix(prelude,midnight,wake),1.);
-      }
-    `
-  }));
-  backdrop.frustumCulled=false; backdrop.renderOrder=-20;
-  scene.add(backdrop);
+  // Clear to the same pure black as the home scene. Only the actual
+  // curtains, ridges and specks add light, never a full-frame wash.
   const ridges=[
     ...mountainLayer(scene,wave,[[-53,.0],[-31,1.1],[-25,.25],[-18,2.2],[-14,1.05],
       [-10.4,2.73],[-8.8,1.83],[-7.15,2.10],[-4.7,.91],[-1.6,.46],[1.1,1.08],
@@ -7920,7 +7903,7 @@ function createStage(scene, prismSize) {
   floor.renderOrder = -3;
   scene.add(floor);
 
-  // Different depths make the motes shift against one another during the tracking shot.
+  // Background specks drift gently, never riding the tracking shot.
   const count = 1300;
   const positions = new Float32Array(count * 3);
   const phases = new Float32Array(count);
@@ -7932,8 +7915,9 @@ function createStage(scene, prismSize) {
   const geometry = pointGeometry(positions, {phase: [phases, 1]});
   const ratio = { value: 1 };
   const motes = new THREE.Points(geometry, glowMaterial({
-    uniforms: { uTime: time, uRatio: ratio },
+    uniforms: { uSkyClip: skyClip, uTime: time, uRatio: ratio },
     vertexShader: `
+      uniform mat4 uSkyClip;
       uniform float uTime,uRatio;
       attribute float phase;
       varying float intensity;
@@ -7943,7 +7927,7 @@ function createStage(scene, prismSize) {
         p.xy += vec2(.13*sin(.19*uTime + phase*40.), .18*sin(.13*uTime + position.x));
         intensity = (.16 + .28*phase) * (.75+.25*sin(uTime*.8+phase*48.));
         tint = mix(vec3(.23,.32,.27),vec3(.64,.53,.33),smoothstep(.84,1.,phase));
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
+        gl_Position = uSkyClip * vec4(p,1.);
         gl_PointSize = (1.3 + 4.*pow(phase, 8.))*uRatio;
       }`,
     fragmentShader: `
@@ -7956,6 +7940,7 @@ function createStage(scene, prismSize) {
       }`,
     depthTest: true
   }));
+  motes.frustumCulled = false;
   motes.renderOrder = -1;
   scene.add(motes);
   return { update(t, pixelRatio, treeTime) {
@@ -8223,7 +8208,7 @@ function makeNightPocket(uniforms) {
         vec2 d = vLocal/radius;
         float shade = 1.-smoothstep(.50,1.,length(d));
         float fade = smoothstep(${(FIRST_GRAIN-1.85).toFixed(2)},${FIRST_GRAIN.toFixed(2)},uTime);
-        gl_FragColor = vec4(.00045,.00058,.0011,shade*fade*.93);
+        gl_FragColor = vec4(0.,0.,0.,shade*fade*.93);
       }`
   });
   const pocket = new THREE.Mesh(new THREE.PlaneGeometry(2,2),material);
@@ -8369,8 +8354,12 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#070e0b');
+scene.background = new THREE.Color(0x000000);
 const camera = new THREE.PerspectiveCamera(35, 1, .1, 140);
+// The dolly follows the ascending thread, not the entire sky. Freeze both
+// views at layout time; the particles themselves keep their own clocks.
+const openingClip = {value:camera.projectionMatrix.clone()};
+const skyClip = {value:camera.projectionMatrix.clone()};
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .34, .36, .83);
@@ -8427,6 +8416,14 @@ function resize() {
   finalHeight = Math.max(9.65 * height / Math.max(1, portraitSpace), 6.84 / aspect);
   finalX = 0;
   finalY = .32 - .5 * finalHeight * (1 - portraitSpace / height);
+  // The opening dust keeps its original close-up; distant lights use the
+  // final portrait framing. No extra render pass or per-frame camera.
+  frameCamera(0);
+  camera.updateMatrixWorld();
+  openingClip.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  frameCamera(settledTime);
+  camera.updateMatrixWorld();
+  skyClip.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   spindrift?.resize(width, height, finalHeight, finalX, finalY);
   renderer.setSize(width, height, false);
   composer.setSize(width, height);

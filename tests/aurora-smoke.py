@@ -74,10 +74,20 @@ def exercise(browser, options):
             p.wait_for_timeout(hold)
         touch('End') if cdp else p.mouse.up()
 
+    def backing(document, expected, *surfaces):
+        result = document.evaluate("""selectors=>[
+          document.querySelector('meta[name=theme-color]').content,
+          ...selectors.map(s=>getComputedStyle(document.querySelector(s)).backgroundColor)
+        ]""", ['html', 'body', *surfaces])
+        colour = 'rgb(0, 0, 0)' if expected == '#000000' else 'rgb(244, 246, 250)'
+        assert result == [expected] + [colour] * (2 + len(surfaces)), result
+
     def ready():
         p.wait_for_selector('#aurora-dialog[open] #aurora-frame.ready')
         child = p.locator('#aurora-frame').element_handle().content_frame()
         child.wait_for_selector('#aurora-dome', state='attached')
+        backing(p, '#000000', '#aurora-frame')
+        backing(child, '#000000', '.experience')
         return child
 
     def returned(keyboard):
@@ -92,6 +102,7 @@ def exercise(browser, options):
         else:
             assert focus[3] == 'none', focus
         assert p.evaluate('[wabi.planet.name,wabi.theme,wabi.orbit]') == original
+        backing(p, home_color)
 
     p.goto(origin + ('/share' if mobile else '/'), wait_until='domcontentloaded')
     p.wait_for_function("window.wabi?.state==='rest'")
@@ -99,6 +110,8 @@ def exercise(browser, options):
     p.wait_for_function("wabi.state==='revealed' && +document.querySelector('#greeting h1').style.opacity>.99")
     assert not errors and not tree_requests, (errors, tree_requests)
     original = p.evaluate('[wabi.planet.name,wabi.theme,wabi.orbit]')
+    home_color = '#000000' if original[1] == 'night' else '#f4f6fa'
+    backing(p, home_color)
     print(prefix, original, flush=True)
     if cdp and not live:
         # The scene owns only a single, uninterrupted touch. A second
