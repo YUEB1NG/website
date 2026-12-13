@@ -1,5 +1,5 @@
 /** The glass dome is the hand-off point between the two WebGL scenes. */
-export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
+export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:boolean)=>void){
   const trigger=document.querySelector<HTMLButtonElement>('#tree-toggle')!;
   const dialog=document.querySelector<HTMLDialogElement>('#aurora-dialog')!;
   const status=dialog.querySelector<HTMLElement>('[role=status]')!;
@@ -41,7 +41,10 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
     }
     leaving=false;
     trigger.setAttribute('aria-expanded','false');
-    trigger.focus({preventScroll:true});
+    // Forward may have opened the tree from the resting glass, where
+    // the greeting is inert. Leave keyboard focus on its visible control.
+    const destination=document.querySelector<HTMLElement>('#wabi[data-state="rest"] #start')??trigger;
+    destination.focus({preventScroll:true});
   }
 
   function close(){
@@ -72,8 +75,9 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
 
   function open(event?:MouseEvent){
     if(leaving)finish();
-    if(isOpen()||!canOpen())return;
-    if(history.state?.aurora!==historyKey){
+    const restoring=history.state?.aurora===historyKey;
+    if(isOpen()||!canOpen(restoring))return;
+    if(!restoring){
       try{history.pushState({...history.state,aurora:historyKey},'');}
       catch{/* Embedded browsers may disallow history changes. */}
     }
@@ -176,5 +180,5 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
       case 'aurora:close':close();break;
     }
   });
-  return {get open(){return isOpen();},dock};
+  return {get open(){return isOpen();},get loading(){return dialog.hasAttribute('aria-busy');},dock};
 }

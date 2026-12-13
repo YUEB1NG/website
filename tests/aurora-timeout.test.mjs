@@ -40,7 +40,8 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
   }
   t.mock.method(performance,'now',()=>now);
   t.mock.method(globalThis,'clearTimeout',key=>tasks.delete(key));
-  const tree=bindAurora(()=>true,()=>{});
+  let active=true;
+  const tree=bindAurora(restoring=>active||restoring,()=>{});
   const open=()=>{
     trigger.dispatchEvent(new Event('click'));
     assert.equal(dialog.child.src,'/aurora-christmas-tree.html');
@@ -59,6 +60,19 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
     const task=tasks.get(id);assert.equal(task.ms,ms);tasks.delete(id);
     now+=ms+late;task.fn();
   };
+
+  // A genuine browser Forward may enter the tree from rest, but a
+  // stray click on the hidden greeting must not acquire that privilege.
+  active=false;
+  trigger.dispatchEvent(new Event('click'));
+  assert.ok(!dialog.child);
+  history.state={aurora:performance.timeOrigin};
+  window.dispatchEvent(new Event('popstate'));
+  assert.ok(dialog.child&&tree.loading);
+  history.state=null;
+  window.dispatchEvent(new Event('popstate'));
+  assert.ok(!dialog.child&&!tree.loading);
+  active=true;
 
   // Even an older cached child that paints early cannot cover a moving globe.
   assert.ok(!dialog.child);

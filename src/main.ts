@@ -131,6 +131,9 @@ function resize(){
   if(reduced){x=targetX;y=targetY;textY=homeVisible()?textTarget():height;vx=vy=textV=0;}
   scene.resize(width,height);planets.resize(width,height);updateDOM();
   if(blueprint.active)blueprint.measure();
+  // A resized viewport clears WebGL buffers and moves the fallback dome.
+  // While the tree is downloading, replace that still frame exactly once.
+  if(toTree&&!sceneFrame&&aurora.loading)sceneFrame=requestAnimationFrame(tick);
 }
 function scenePose(){
   const pose=prismPose(height,y,worldRadius(width,height,textOffset));
@@ -292,13 +295,15 @@ media.addEventListener('change',()=>{reduced=media.matches;if(reduced){blueprint
 
 // Keep the two renderers off the GPU while the tree is on screen.
 let sceneFrame=0;
-const aurora=bindAurora(()=>active&&!dragging&&!blueprint.active,open=>{
+const aurora=bindAurora(restoring=>(active||restoring)&&!dragging&&!blueprint.active,open=>{
   clearHold();cancelTap();lastTapAt=0;
-  toTree=open;fromTree=!open;
-  targetX=width/2;targetY=open?height:planetY(height);
+  // Browser Forward can revisit the tree after Escape returned to rest.
+  // Preserve that state rather than selecting a different planet on exit.
+  toTree=open;fromTree=!open&&active;
+  targetX=width/2;targetY=homeVisible()?planetY(height):height;
   if(open)document.documentElement.dataset.aurora='true';
   else delete document.documentElement.dataset.aurora;
-  if(reduced){x=targetX;y=targetY;textY=open?height:textTarget();vx=vy=textV=0;}
+  if(reduced){x=targetX;y=targetY;textY=homeVisible()?textTarget():height;vx=vy=textV=0;}
   if(!sceneFrame){last=performance.now();sceneFrame=requestAnimationFrame(tick);}
   syncTheme();
 });
@@ -355,7 +360,7 @@ function tick(now:number){
   const waiting=!active&&(dragging||queuedEntry)&&!planets.canSelect(incoming);
   const planetMix=planets.available&&!waiting?mix:0;
   // Select while fully transparent, before a tap or drag can reveal any pixels.
-  if(!active&&planetMix===0){
+  if(!active&&!toTree&&planetMix===0){
     planets.select(incoming);
     if(queuedEntry&&planets.canSelect(incoming))setActive(true);
   }
