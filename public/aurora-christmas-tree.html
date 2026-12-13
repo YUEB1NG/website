@@ -5012,9 +5012,10 @@ function treeArcLayout(w, h, aspect = 5.92) {
 
 // Only the tree moves. Keep the prism, lettering and sky in screen space.
 const TREE_DROP = 29;
-// Linear-light tints, from the skirt to the tip. Each grain keeps its own
-// illumination. The fir/berry scheme deliberately sits below the pastel ones.
+// Linear-light stops, sampled either along the tree or around each bough.
+// Keep the natural brightness of each grain, with darker fir and berries.
 const FIR_PALETTE = 6;
+const isWoven = index => index === 3 || index === 4 || index === 7;
 const TREE_PALETTES = [
   null, // Untouched silver
   [[1.85,.58,.88], [1.98,.56,.91], [1.82,.65,1.04], [1.76,.73,1.14]], // Sakura
@@ -5496,6 +5497,17 @@ function startCompatibleTree(canvas) {
     return swatches.get(key);
   }
 
+  // The same two tilted waves as tintGrain below, in unrotated tree space.
+  // Cache the mix with the grain so it turns with its branch, not the camera.
+  function weave(color, radius, angle, y, seed) {
+    const h = (y - .102) / .898;
+    const r = radius * 7.3 / (1.35 - .95*h);
+    const x = r * Math.cos(angle), z = r * Math.sin(angle);
+    const u = .5 + .32*Math.sin(3.5*x + 1.6*z + 14*h)
+      + .19*Math.sin(3.1*z + 1.4*x - 16*h) + .15*(seed-.5);
+    return swatch(color, Math.round((.10+u*3/3.5)*24));
+  }
+
   function makeTree() {
     const points = [];
     const foliage = ["#47686b", "#668698", "#97b2b9", "#aebbd0", "#d5e2dc"];
@@ -5506,6 +5518,7 @@ function startCompatibleTree(canvas) {
         x: radius * Math.cos(angle), y, z: radius * Math.sin(angle) * .86,
         color, size, glow, seed, sweep: lane * TAU / 5 + .3 * seed,
         tones: lane === 0 ? swatch(color, Math.round(y*24)) : null, trunk:lane === 4,
+        weave: lane === 0 ? weave(color, radius, angle, y, seed) : null,
         start: 4.7 + .58 * (1 - y) + .58 * seed,
         duration: 1.12 + 1.65 * (1 - y) + .22 * seed
       });
@@ -5555,6 +5568,7 @@ function startCompatibleTree(canvas) {
 
   function drawTree(ctx, tree, t, project, scale, ink) {
     const turn = treeGesture.update(), palette = actions.palette;
+    const woven = isWoven(palette);
     if (t < 4.7) return;
     const cosine = Math.cos(turn), sine = Math.sin(turn);
     ctx.save();
@@ -5579,7 +5593,7 @@ function startCompatibleTree(canvas) {
       const alpha = Math.min(1, u * 6) * pulse * (.72 + .65 * depth) * rootFade;
       const trim = palette === FIR_PALETTE && p.tones && p.seed > .957;
       ctx.fillStyle = trim ? (p.seed > .973 ? '#ce6664' : '#f2d9ae')
-        : p.tones ? p.tones[palette] : p.color;
+        : p.tones ? (woven ? p.weave : p.tones)[palette] : p.color;
       if (p.glow) {
         ctx.globalAlpha = alpha * .12;
         ctx.beginPath();
@@ -5907,12 +5921,19 @@ const treeProjection = /* glsl */ `
   }
 `;
 const treePigment = /* glsl */ `
-  uniform bool uPaint, uFir;
+  uniform bool uPaint, uFir, uWoven;
   uniform vec3 uTones[4];
   vec3 tintGrain(vec3 source, float y, float seed) {
     if (!uPaint) return source;
     float energy = dot(source, vec3(.22,.71,.07));
     float h = (y + 3.3 + .84*(seed-.5)) * .45;
+    if (uWoven) {
+      // Crossing waves through branch depth, never stacked colour bands.
+      float level = (y + 3.55) / 7.3;
+      vec2 branch = position.xz / (vec2(1.,.84) * (1.35 - .95*level));
+      h = 3. * (.5 + .32*sin(dot(branch,vec2(3.5,1.6)) + 14.*level)
+        + .19*sin(dot(branch,vec2(1.4,3.1)) - 16.*level) + .15*(seed-.5));
+    }
     vec3 f = smoothstep(vec3(0.,1.,2.),vec3(1.,2.,3.),vec3(h));
     vec3 tint = mix(uTones[0],uTones[1],f.x);
     tint = mix(tint,uTones[2],f.y);
@@ -6999,7 +7020,7 @@ function createPine(scene) {
   const {stars,lights,twigTips}=scatterCrown(random,window.innerWidth<700);
   const uniforms={
     uTime:{value:0},uProgress:{value:0},uPixelRatio:{value:1},uScreenHeight:{value:800},
-    uTreeFrame:treeFrame,uPaint:{value:false},uFir:{value:false},
+    uTreeFrame:treeFrame,uPaint:{value:false},uFir:{value:false},uWoven:{value:false},
     uTones:{value:Array.from({length:4}, () => new THREE.Vector3())}
   };
   let lastPalette = 0;
@@ -7022,6 +7043,7 @@ function createPine(scene) {
         const colors = TREE_PALETTES[palette];
         uniforms.uPaint.value = !!colors;
         uniforms.uFir.value = palette === FIR_PALETTE;
+        uniforms.uWoven.value = isWoven(palette);
         if (colors) colors.forEach((rgb,i) => uniforms.uTones.value[i].fromArray(rgb));
       }
       uniforms.uTime.value=time;
