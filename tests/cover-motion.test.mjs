@@ -79,3 +79,41 @@ test('viewport reflow preserves the 25 distinct flights and restores the origina
   }
   assert.deepEqual(paths,original);
 });
+
+test('crowded crossings share one lateral budget per portrait, even after a missed frame',()=>{
+  for(const dt of [1/120,1/60,1/30,.064]){
+    const frames=Array.from({length:25},portrait),step=Math.min(dt,1/30);
+    const positions=frames.map(()=>0),speeds=frames.map(()=>0);
+    let moved=false;
+    for(let tick=0;tick<160;tick++){
+      const ys=[];
+      for(const [i,f] of frames.entries()){
+        f.x=100+Math.sin(i+tick*.09)*3;
+        f.y=100+Math.cos(i+tick*.08)*8;
+        // Reflow into a narrower viewport, then let each cover drift apart.
+        f.size=tick<40?36:19;
+        if(tick>=80)f.x=i*100;
+        ys.push(f.y);
+      }
+      easeCoverContacts(frames,dt);
+      for(const [i,f] of frames.entries()){
+        assert.equal(f.y,ys[i]);
+        assert.ok(Math.abs(f.offsetX-positions[i])<=82*step+1e-9);
+        assert.ok(Math.abs(f.velocityX-speeds[i])<=2300*step+1e-9);
+        assert.ok(f.brake>=0&&f.brake<=.32);
+        moved ||= Math.abs(f.offsetX)>2;
+        positions[i]=f.offsetX;
+        speeds[i]=f.velocityX;
+      }
+    }
+    assert.ok(moved,'contacts still steer');
+    for(const f of frames)f.visible=false;
+    easeCoverContacts(frames,dt);
+    for(const f of frames){
+      assert.equal(f.brake,0);
+      assert.equal(f.offsetX,0);
+      assert.equal(f.velocityX,0);
+      assert.equal(f.trialX,0);
+    }
+  }
+});

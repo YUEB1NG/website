@@ -1,11 +1,11 @@
 // Positions are CSS pixels. Keep natural flight separate from orbital depth.
 export type CoverFrame={
   x:number; y:number; size:number; visible:boolean; opacity:number;
-  offsetX:number; brake:number;
+  offsetX:number; brake:number; trialX:number; velocityX:number;
 };
 
 export function freshCover():CoverFrame{
-  return {x:0,y:0,size:0,visible:false,opacity:0,offsetX:0,brake:0};
+  return {x:0,y:0,size:0,visible:false,opacity:0,offsetX:0,brake:0,trialX:0,velocityX:0};
 }
 
 export function coverDiameter(w:number,h:number,sample:number){
@@ -40,18 +40,21 @@ export function coverEnvelope(f:CoverFrame,diameter:number,progress:number,clear
 // Ease the contact impulse and let it outlive the collision. Never feed the
 // corrected position back into the flight path or the 3D orbit coordinates.
 export function easeCoverContacts(frames:CoverFrame[],dt:number){
-  const release=Math.exp(-dt*4), response=-Math.expm1(-dt*23);
+  // Solve into a scratch offset first. A group of albums can produce many
+  // impulses on one frame; the speed limit applies per portrait, not per pair.
+  dt=Math.max(0,Math.min(dt,1/30));
+  const limit=82,release=Math.exp(-dt*4),response=-Math.expm1(-dt*30);
   for(const f of frames){
-    if(!f.visible){f.offsetX=f.brake=0;continue;}
-    f.offsetX*=release; f.brake*=release;
+    if(!f.visible){f.offsetX=f.brake=f.velocityX=f.trialX=0;continue;}
+    f.trialX=f.offsetX*release; f.brake*=release;
   }
   for(let i=0;i<frames.length;i++){
     const a=frames[i];if(!a.visible)continue;
     for(let j=0;j<i;j++){
       const b=frames[j];if(!b.visible)continue;
-      const dx=(a.x+a.offsetX)-(b.x+b.offsetX),dy=a.y-b.y;
+      const dx=(a.x+a.trialX)-(b.x+b.trialX),dy=a.y-b.y;
       const diameter=(a.size+b.size)*.5;
-      const across=diameter*1.17, ahead=diameter*1.6;
+      const across=diameter*1.13, ahead=diameter*1.32;
       if(Math.abs(dx)>=across||Math.abs(dy)>=ahead)continue;
       // The flight is upward: yield sideways before a faster cover catches
       // up. Unlike an instantaneous radial push, this cannot swap vertical
@@ -60,7 +63,7 @@ export function easeCoverContacts(frames:CoverFrame[],dt:number){
       if(overlap<=0)continue;
       const strength=response*Math.min(a.opacity,b.opacity);
       const step=Math.min(108*dt,.5*overlap*strength)*(dx<0?-1:1);
-      a.offsetX+=step;b.offsetX-=step;
+      a.trialX+=step;b.trialX-=step;
       const weight=strength*Math.min(1,4*overlap/diameter);
       a.brake+=(.32-a.brake)*weight;
       b.brake+=(.32-b.brake)*weight;
@@ -68,8 +71,17 @@ export function easeCoverContacts(frames:CoverFrame[],dt:number){
   }
   for(const f of frames){
     if(!f.visible)continue;
-    const max=f.size*.56;
-    f.offsetX=Math.min(max,Math.max(-max,f.offsetX));
+    if(dt>0){
+      const max=f.size*.78;
+      const target=Math.max(-max,Math.min(max,f.trialX));
+      const velocity=Math.max(-limit,Math.min(limit,(target-f.offsetX)/dt));
+      // Ease the release too: a near miss must not reverse a full-speed sidestep.
+      const impulse=(f.trialX===f.offsetX*release?2300:1900)*dt;
+      f.velocityX+=Math.max(-impulse,Math.min(impulse,velocity-f.velocityX));
+      // A resize may shrink the cap. Return toward it; never teleport to it.
+      const bounded=Math.max(-max,Math.min(max,f.offsetX+dt*f.velocityX));
+      f.offsetX+=Math.max(-limit*dt,Math.min(limit*dt,bounded-f.offsetX));
+    }
     f.x+=f.offsetX;
   }
 }

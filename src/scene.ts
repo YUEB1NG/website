@@ -32,6 +32,8 @@ export class Scene {
   private elapsed=0; private active=false;
   private spread=Math.random();
   private orbitMix=0;
+  private orbitVelocity=0;
+  private previousStep=1/30;
   private particles: Particle[]=[];
   readonly particleFrames:ParticleFrame[]=[];
   private fallback?:HTMLDivElement;
@@ -119,19 +121,46 @@ export class Scene {
     projectCover(p,this.width,this.height,radius,planetY(this.height),this.spread);
   }
   render(frame:Frame){
-    this.orbitMix=frame.reduced?(frame.orbit?1:0):this.orbitMix+((frame.orbit?1:0)-this.orbitMix)*(1-Math.exp(-frame.dt*1.6));
+    // Analytic critically damped spring: a fast O → O keeps the current
+    // velocity instead of instantly reversing every portrait on screen.
+    const target=frame.orbit?1:0;
+    // Smooth isolated late frames without dragging an old tab's elapsed
+    // time into the new frame. Sustained 30/60/120 Hz still use real dt.
+    const step=Math.min(frame.dt,1/25,Math.max(1/120,this.previousStep??1/30)*1.18);
+    this.previousStep=step;
+    if(frame.reduced){
+      this.orbitMix=target;this.orbitVelocity=0;
+    }else if(this.orbitMix!==target||this.orbitVelocity!==0){
+      const w=3.02,offset=this.orbitMix-target;
+      const impulse=this.orbitVelocity+w*offset,decay=Math.exp(-w*step);
+      this.orbitMix=target+(offset+impulse*step)*decay;
+      this.orbitVelocity=(this.orbitVelocity-w*impulse*step)*decay;
+      if(Math.abs(this.orbitMix-target)<.0005&&Math.abs(this.orbitVelocity)<.003){
+        this.orbitMix=target;this.orbitVelocity=0;
+      }
+    }
     if(this.fallback){Object.assign(this.fallback.style,{left:`${frame.x-frame.radius}px`,top:`${frame.y-frame.radius}px`,width:`${frame.radius*2}px`,height:`${frame.radius*2}px`});return;}
     const gl=this.gl!;if(this.lost)return;
     if(frame.active&&!this.active){this.elapsed=0;this.spread=Math.random();this.particles.forEach(p=>this.reset(p));}
-    this.active=frame.active;if(frame.active)this.elapsed+=frame.dt*1000;
+    this.active=frame.active;
+    // Keep the opening delay in wall time, then stagger births on the same
+    // clock as flight so a slow screen never launches a pile of covers at once.
+    if(frame.active)this.elapsed+=(this.elapsed<1500?frame.dt:step)*1000;
     this.particleFrames.forEach(p=>p.visible=false);
-    if((!frame.reduced&&this.elapsed>=1500&&(frame.active||frame.planetMix>0||!frame.threeParticles))||frame.orbit){for(let i=0;i<this.particles.length;i++){
+    if((!frame.reduced&&this.elapsed>=1500&&(frame.active||frame.planetMix>0||!frame.threeParticles))||frame.orbit||this.orbitMix>.001){for(let i=0;i<this.particles.length;i++){
       const p=this.particles[i];
-      if(this.orbitMix<.001&&(this.elapsed<1500+p.delay||(!frame.active&&p.progress===0)))continue;
+      const born=p.progress>0||(frame.active&&this.elapsed>=1500+p.delay);
+      if(this.orbitMix<.001&&!born)continue;
       if(!frame.reduced){
-        // Keep a distinct exit path ready for every record, even after a long hold.
-        if(this.orbitMix>.94)p.progress+=(.23+p.bearing*.54-p.progress)*(1-Math.exp(-frame.dt*2));
-        else if(this.orbitMix<.001)p.progress+=p.speed*frame.dt*1000*(1-this.particleFrames[i].brake);
+        // Early orbit toggles must keep a valid lane even before natural birth.
+        // Ease out the current flight and rejoin a separate lane for each cover.
+        if(this.orbitMix>.94){
+          const catchUp=Math.min(1,(this.orbitMix-.94)/.04);
+          p.progress+=(.23+p.bearing*.54-p.progress)*(1-Math.exp(-step*2*catchUp));
+        }else if(born&&this.orbitMix<.18){
+          const flight=1-this.orbitMix/.18;
+          p.progress=Math.min(1,p.progress+p.speed*step*1000*flight*(1-this.particleFrames[i].brake));
+        }
       }
       if(p.progress>=1&&this.orbitMix<.001){if(frame.active){this.reset(p);refreshCoverSlot(i);}else continue;}
       const t=Math.min(1,p.progress);
@@ -143,7 +172,7 @@ export class Scene {
       coverEnvelope(pos,p.diameter,t,free);
     }}
     const frames=this.particleFrames;
-    easeCoverContacts(frames,frame.reduced?0:frame.dt);
+    easeCoverContacts(frames,frame.reduced?0:step);
     const layer=frame.threeParticles?undefined:this.coverLayer();
 
     // The WebGL background has its own preserved drawing buffer. In reduced
