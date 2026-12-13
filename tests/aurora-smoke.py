@@ -229,6 +229,18 @@ def exercise(browser, options):
         p.keyboard.up(direction)
         let_settle()
     print('Tree drag and arrow limits ±14°, reverse without windup, return to centre', flush=True)
+    if not live:
+        # When settled, a hold on the tree exclusively toggles snowfall.
+        state = '() => [treeSnow.enabled, treeState.palette, treeState.replayAt]'
+        previous = f.evaluate(state)
+        gesture(cx, round(.41*h), hold=640)
+        p.wait_for_timeout(390)
+        assert f.evaluate(state) == [True, *previous[1:]]
+        gesture(cx, round(.41*h), round(.16*w), before_move=630)
+        gesture(round(.035*w), round(.2*h), hold=625)
+        assert f.evaluate(state) == [True, *previous[1:]]
+        p.keyboard.press('s')
+        assert f.evaluate(state) == previous
     gesture(cx, cy, hold=760)
     f.wait_for_selector('#aurora-signature', state='attached')
     p.wait_for_timeout(1150)
@@ -280,7 +292,7 @@ def exercise(browser, options):
     f.wait_for_selector('#aurora-signature[aria-label="悦饼"]', timeout=3500)
     p.keyboard.press('n')
     f.wait_for_selector('#aurora-signature[aria-label="yueb1ng"]', timeout=3500)
-    assert set(f.locator('#aurora-dome').get_attribute('aria-keyshortcuts').split()) >= {'C', 'R', 'N'}
+    assert set(f.locator('#aurora-dome').get_attribute('aria-keyshortcuts').split()) >= {'C', 'R', 'S', 'N'}
     p.keyboard.press('n')
     f.wait_for_selector('#aurora-signature[aria-label="悦饼"]', timeout=3500)
     tap(cx, sign_y)  # Single tap on the name returns, just like clear glass.

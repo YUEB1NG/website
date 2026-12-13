@@ -4701,9 +4701,9 @@ const treeGesture = (() => {
   dome.id = 'aurora-dome';
   dome.tabIndex = 0;
   dome.setAttribute('role', 'button');
-  const treeHelp = '左右拖动或按方向键轻转，松开回正。点树或按 C 换色，双击树或按 R 重播。';
+  const treeHelp = '左右拖动或按方向键轻转，松开回正。点树或按 C 换色，双击树或按 R 重播，长按树后松开或按 S 开关飘雪。';
   dome.setAttribute('aria-label', '轻点玻璃半圆返回主页，长按添加悦饼。' + treeHelp);
-  dome.setAttribute('aria-keyshortcuts', 'C R');
+  dome.setAttribute('aria-keyshortcuts', 'C R S');
   root.append(dome);
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const holdMs = 550, slop = 8;
@@ -4869,7 +4869,7 @@ const treeGesture = (() => {
     const name = latin ? 'yueb1ng' : '悦饼';
     signature.setAttribute('aria-label', name);
     dome.setAttribute('aria-label', name + '。双击签名或按 N 切换中英文，轻点签名或玻璃半圆返回主页。' + treeHelp);
-    dome.setAttribute('aria-keyshortcuts', 'C R N');
+    dome.setAttribute('aria-keyshortcuts', 'C R S N');
   }
 
   function overName(x, y) {
@@ -5013,7 +5013,7 @@ const treeGesture = (() => {
       tree.treeTap(prior.x, prior.y);
     }
     press = {id, x, y, eligible, target, twice, at:event.timeStamp, started:performance.now(),
-      held:false, moved:false, lastX:x};
+      held:false, moved:false, lastX:x, onTree:target === 'tree'};
     if (eligible) timer = setTimeout(hold, holdMs);
   }
 
@@ -5021,6 +5021,13 @@ const treeGesture = (() => {
     if (!press) return;
     const elapsed = event.timeStamp >= press.at ? event.timeStamp - press.at : performance.now() - press.started;
     const {target, twice, x, y} = press;
+    // Commit only on release: a long press can still turn into a swipe,
+    // leave the branches, become multitouch or be cancelled by the browser.
+    if (press.onTree && !press.moved && elapsed >= holdMs) {
+      cancel();
+      treeSnow.toggle();
+      return;
+    }
     const tap = (press.eligible || target === 'tree') && !press.moved && !press.held && elapsed < holdMs;
     if (press.eligible && !press.held && !tap) {
       if (press.preview) {
@@ -5049,6 +5056,7 @@ const treeGesture = (() => {
     if (!press || press.id !== event.pointerId || press.held) return;
     const dx = event.clientX - press.x, dy = event.clientY - press.y;
     if (press.eligible && !inside(event.clientX, event.clientY)) disarm();
+    if (press.onTree && !tree?.treeHit(event.clientX, event.clientY)) press.onTree = false;
     if (!press.moved && Math.hypot(dx, dy) > slop) {
       press.moved = true;
       disarm();
@@ -5088,7 +5096,12 @@ const treeGesture = (() => {
     dome.classList.remove('from-pointer');
     if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
     const key = event.key.toLowerCase();
-    if ((key === 'n' && signature?.id) || (tree && (key === 'c' || key === 'r'))) {
+    if (key === 's' && tree) {
+      event.preventDefault();
+      if (event.repeat || press) return;
+      cancel();
+      treeSnow.toggle();
+    } else if ((key === 'n' && signature?.id) || (tree && (key === 'c' || key === 'r'))) {
       event.preventDefault();
       if (event.repeat) return;
       cancel();
@@ -5129,7 +5142,7 @@ const treeGesture = (() => {
   return {
     handwriting,
     update() { if (signature) drawName(treeClock.now()); return tilt.angle(); },
-    set tree(controls) { dropTap(); tree = controls; },
+    set tree(controls) { cancel(); tree = controls; },
     set redraw(fn) { redraw = fn; }
   };
 })();

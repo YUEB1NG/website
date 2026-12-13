@@ -14,7 +14,7 @@
 
 ## Three lines worth tapping
 
-**Hi There.** Tap the greeting. The planet sinks back into the glass dome and a Christmas tree lights up under the aurora. Tap the tree to watch colour sweep from the tip down. Double-tap to replay, or drag slightly left or right. Release and the tree settles back to centre. Hold the dome to reveal 悦饼. Double-tap the signature to switch between Chinese and English, or tap anywhere on the dome to return to your planet or football.
+**Hi There.** Tap the greeting. The planet sinks back into the glass dome and a Christmas tree lights up under the aurora. Tap the tree to watch colour sweep from the tip down. Double-tap to replay, or drag slightly left or right. Release and the tree settles back to centre. Hold the tree to toggle snowfall. Hold the dome to reveal 悦饼. Double-tap the signature to switch between Chinese and English, or tap anywhere on the dome to return to your planet or football.
 
 **I’m YUEB1NG.** Reveal the blurred name. In a few seconds my avatar takes its place. Tap it to switch between daylight and a starry night. The site remembers your choice.
 
@@ -29,7 +29,7 @@
 | Visit the next world | Tap the planet to leave, then enter again. The sequence includes all eight planets, the Moon and the Sun |
 | Gather or release the ring | Hold the planet for 550 ms or press `O`. Tapping a cover releases stickers instead of playing a track |
 | Open the tree by keyboard | `Tab` to `Hi There.` and press `Enter` or Space |
-| Use the keyboard in the tree scene | Use `←` or `→` to rotate, `C` for colour, `R` to replay and `N` to switch the visible signature. With the dome focused, hold `Enter` or Space for 550 ms to reveal the name. A short press returns you to the previous scene. Browser Back also works. |
+| Use the keyboard in the tree scene | Use `←` or `→` to rotate, `C` for colour, `R` to replay, `S` for snow and `N` to switch the visible signature. With the dome focused, hold `Enter` or Space for 550 ms to reveal the name. A short press returns you to the previous scene. Browser Back also works. |
 
 The homepage respects your system’s reduced-motion setting for rotation and transitions. [Interaction notes in Chinese](docs/INTERACTIONS.zh-CN.md)
 
