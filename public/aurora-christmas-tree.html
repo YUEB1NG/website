@@ -4604,7 +4604,9 @@ void main() {
 // replay use this clock, including after suspension or a renderer handoff.
 const treeClock = (() => {
   let hiddenAt = document.hidden ? performance.now() : null;
-  let skipped = 0, epoch;
+  const host = window.frameElement;
+  let skipped = 0, epoch, initial;
+  function waiting() { return epoch === undefined && host?.hasAttribute('data-hold-score'); }
   const watchers = new Set();
   function now(stamp = performance.now()) { return (hiddenAt ?? stamp) - skipped; }
   function pause() {
@@ -4625,8 +4627,18 @@ const treeClock = (() => {
   window.addEventListener('pageshow', resume);
   return {
     now, get paused() { return hiddenAt !== null; },
-    start(offset = 0) { epoch ??= now() - offset * 1000; },
-    seconds(ms) { return Math.max(0, ms - epoch) / 1000; },
+    get waiting() { return waiting(); },
+    start(offset = 0) {
+      initial ??= offset * 1000;
+      if (!waiting()) epoch ??= now() - initial;
+    },
+    seconds(ms) {
+      // A blocked event queue can separate first paint and visible reveal.
+      // Anchor the timeline to the first frame the parent actually shows.
+      if (waiting()) return initial / 1000;
+      epoch ??= ms - initial;
+      return Math.max(0, ms - epoch) / 1000;
+    },
     watch(pause, resume) {
       const handler = {pause, resume};
       watchers.add(handler);
@@ -8840,6 +8852,10 @@ function renderFrame(seconds, now = treeClock.now()) {
 
 function tick(stamp) {
   if (lost || treeClock.paused) return;
+  if (treeClock.waiting) {
+    animationFrame = requestAnimationFrame(nextFrame);
+    return;
+  }
   const now = treeClock.now(stamp);
   const t = motionPreference.matches ? settledTime : treeClock.seconds(now);
   renderFrame(t, now);

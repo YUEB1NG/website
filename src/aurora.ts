@@ -104,6 +104,7 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
     frame.title='Aurora Christmas tree';
     frame.tabIndex=-1;
     frame.setAttribute('data-approaching','');
+    frame.setAttribute('data-hold-score','');
     frame.src=treeURL;
     dialog.append(frame);
   }
@@ -151,6 +152,9 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
     status.textContent='';
     frame.removeAttribute('tabindex');
     frame.classList.add('ready');
+    // Until this point even an expensive first paint must leave the
+    // opening movement at time zero, not play it behind an invisible frame.
+    frame.removeAttribute('data-hold-score');
     frame.contentDocument?.addEventListener('pointerdown',()=>{modality='pointer';},true);
     frame.contentDocument?.addEventListener('keydown',()=>{modality='keyboard';},true);
     // A new frame defaults to keyboard modality even after a pointer tap.

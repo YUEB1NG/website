@@ -46,10 +46,12 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
     trigger.dispatchEvent(new Event('click'));
     assert.equal(dialog.child.src,'/aurora-christmas-tree.html');
     assert.ok(dialog.child.hasAttribute('data-approaching'));
+    assert.ok(dialog.child.hasAttribute('data-hold-score'));
     assert.equal(tasks.size,0);
     assert.ok(status.classList.contains('sr-only'));
     tree.dock();tree.dock();
     assert.ok(!dialog.child.hasAttribute('data-approaching'));
+    assert.ok(dialog.child.hasAttribute('data-hold-score'));
     assert.equal(tasks.size,1);assert.equal(tasks.get(id).ms,15000);
     return dialog.child;
   };
@@ -100,6 +102,7 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
   window.dispatchEvent(new Event('pageshow'));
   assert.equal(tasks.size,1);assert.equal(tasks.get(id).ms,11000);
   send(loading,'ready');assert.equal(tasks.size,0);
+  assert.ok(!loading.hasAttribute('data-hold-score'));
   send(loading,'close');run(60);
 
   // Normal and slightly late loads still time out in a single step.
