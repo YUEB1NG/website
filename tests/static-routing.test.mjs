@@ -47,3 +47,12 @@ test('fresh share entry returns identical homepage metadata without redirect',as
  assert.equal(await share.text(),await home.text());
  assert.equal(share.headers.get('location'),null);
 });
+test('legacy favicon resolves and unknown page requests get the recovery document',async()=>{
+ const icon=await assets.fetch(request('/favicon.ico','*/*'));
+ assert.equal(icon.status,200);
+ assert.equal(icon.headers.get('content-type'),'image/png');
+ const missing=await assets.fetch(request('/missing','*/*'));
+ assert.equal(missing.status,404);
+ assert.match(await missing.text(),/data-home/);
+ assert.equal((await assets.fetch(request('/.assetsignore','*/*'))).status,404);
+});

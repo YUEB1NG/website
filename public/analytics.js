@@ -1,4 +1,4 @@
-/* Umami integration; disabled until the reviewed deployment is configured.
+/* Umami integration. Static previews default to off.
  * No runtime dependency on the development environment or assistant.
  */
 (() => {
@@ -30,9 +30,22 @@
       });
       if (!response.ok) return;
       const config = await response.json();
-      if (config.enabled !== true ||
-          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(config.websiteId) ||
-          !Array.isArray(config.domains) || !config.domains.includes(location.hostname)) return;
+      if (config.enabled !== true || !Array.isArray(config.domains) ||
+          !config.domains.includes(location.hostname) || excluded()) return;
+      if (config.relay === '/api/pageview' && location.protocol === 'https:') {
+        // Send one normalized page name only. The host owns the Umami ID.
+        const payload = window.yueb1ngBeforeAnalytics('event', {});
+        if (payload && allowedPaths.has(payload.url)) {
+          await fetch('/api/pageview', {
+            method:'POST', credentials:'omit', referrerPolicy:'no-referrer',
+            headers:{'Content-Type':'application/json'}, keepalive:true,
+            body:JSON.stringify({page:payload.url}), signal:AbortSignal.timeout(4000)
+          });
+        }
+        return;
+      }
+      if (
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(config.websiteId)) return;
       const url = new URL(config.scriptUrl, location.origin);
       if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return;
       if (document.getElementById('umami-tracker')) return;

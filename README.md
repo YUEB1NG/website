@@ -1,14 +1,18 @@
 <p align="center"><img src="docs/brand/cover-ascii-dither-20261029.png" width="100%" alt="YUEB1NG 个人主页概念封面" /></p>
 
-当前版本：星体点云、26 个库内物件与六种随机切换已完成；like 恢复为日夜正文色。[本次发布与验证记录](docs/development/release-20261205.md)。
+[2026-12-13 发布与性能验证](docs/development/launch-20261213.md) · [阿里云运行说明](deploy/aliyun/README.md) · [Umami](deploy/umami/README.md)
+
+10 个星体和 24 款足球直径均缩小了 30%。星体沿用地球的微缩景观风格，足球按各届比赛用球重绘。点云版单独保留为 ASCII。两版沿用加速前的回落节奏。[模型验收](docs/development/review-20261213-miniature.md) · [初版验收](docs/development/review-20261213-worlds.md) · [上一版发布记录](docs/development/release-20261205.md)
+
+[原版 Wabi 入口维护与性能复测（本地）](docs/development/review-20261212-restored.md)
 
 <p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
 
 # website · YUEB1NG
 
-**把星球 音乐和粒子物件放进同一个交互场景**
+**微缩星球 音乐封面和历届用球**
 
-一个基于 TypeScript、Three.js 和 Cloudflare Worker 的个人主页：从蓝图开屏进入点云星球，在同一场景里探索音乐封面轨道、粒子物件变换、文字揭示与日夜主题。
+个人主页使用 TypeScript、Three.js 和 Cloudflare Worker。划开蓝图进入地球，长按让音乐封面环绕星球，点击 `like` 查看历届用球。
 
 [在线体验](https://yueb1ng.com/) · [交互细节](docs/INTERACTIONS.zh-CN.md) · [后端与部署](docs/DEPLOY.md) · [贡献说明](CONTRIBUTING.md) · [素材来源](SOURCES.md)
 
@@ -53,7 +57,7 @@ npm run preview
 | 上拖透明圈、点击 Start，或按 Enter / ↑ | 进入场景 |
 | 点击星体 | 返回透明圈，再次进入时探索下一个星体 |
 | 长按 550 ms 或按 O | 将同一组封面移入或释放椭圆轨道 |
-| 点击 like | 通过粒子重组切换历届世界杯风格足球 |
+| 点击 like | 从 2026 到 1930 倒序切换 24 款用球，六种粒子转场随机轮换 |
 | 点击姓名与 Learn | 揭示文字或切换 Learn / Build / Share |
 | 点击头像 | 切换并保存手动日夜主题 |
 | 点击漂浮封面或 Celebrate | 弹出贴纸 |
@@ -74,11 +78,13 @@ npm run preview
 
 | 接口 | 用途 |
 | --- | --- |
-| `GET /api/playlist` | 读取 R2 中保存的完整快照，首次使用内置种子 |
+| `GET /api/playlist` | 读取服务器或 R2 中保存的完整快照，首次使用内置种子 |
 | `GET /api/covers/{songId}` | 从白名单来源读取并缓存已知歌曲的封面 |
 | `POST /api/playlist/refresh` | 验证服务端密钥后更新完整歌单，不接受不完整结果覆盖 |
 
-独立托管需要配置 Cloudflare R2 的 `BUCKET` 绑定，以及平台密钥 `PLAYLIST_UPDATER_TOKEN`。密钥不进入源码、前端或 URL。静态服务可以展示前端及本地封面回退，完整歌单 API 需要 Worker。[部署说明](docs/DEPLOY.md) · [刷新行为](docs/playlist-refresh.md)
+阿里云版通过 Node.js 访问本地持久化目录，服务器在上海时间每天零点更新歌单。统计由同源接口转发至本机 Umami。
+
+选择 Cloudflare 托管时需要配置 Cloudflare R2 的 `BUCKET` 绑定，以及平台密钥 `PLAYLIST_UPDATER_TOKEN`。密钥不进入源码、前端或 URL。静态服务可以展示前端及本地封面回退，完整歌单 API 需要 Worker。[部署说明](docs/DEPLOY.md) · [刷新行为](docs/playlist-refresh.md)
 
 每日刷新还需要独立调度器调用受保护接口；仓库包含刷新实现，不表示任意新部署已自动启用调度。上游接口与封面资源可能变化，失败时保留最后成功快照。
 

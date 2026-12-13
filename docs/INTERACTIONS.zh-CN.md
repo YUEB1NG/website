@@ -1,6 +1,6 @@
 # website · YUEB1NG
 
-保留 quattro4maggi Wabi 主界面、imdaryl 蓝图开屏和 ped.ro 文字布局，隐藏区域恢复柔和文字模糊。公网地址：https://yueb1ng-wabi.quyue.chatgpt.site 。
+本地版沿用 Wabi 入口、蓝图开屏、三行文字和日夜主题。点云版单独存为 ASCII。两版都保留 280 毫秒双击判断，松手后用原始弹簧回落。[本轮验收](development/review-20261213-miniature.md) · [初版验收](development/review-20261213-worlds.md)
 
 ## 启动与构建
 
@@ -12,10 +12,11 @@ npm run build
 
 ## 交互
 
+- 开屏透明圈保持原尺寸。10 个星体和 24 款足球在同一屏幕上都使用上一版直径的 70%。390 × 844 的竖屏上，直径约 172 CSS 像素。触摸范围同步调整。
 - 上拖底部透明圈、点击 Start / 圆圈，或 Enter / ↑ 进入。点击星体回到透明圈，再次点击依次探索八大行星、月球和太阳。
-- 全部星体恢复上一版写实纹理、地球云层／夜景灯光及原生星环，以 0.045 rad/s 缓慢自转。长按 550ms 或按 O，将同一组头像连续移入水平椭圆轨道；再次长按释放。前排从球体下半部经过，后排从上方绕回；按投影弧长均匀排布，近处稍大、远处稍小，原生星环入轨时退场。
+- 地球、火星、木星、土星、天王星、海王星、月球、太阳、水星和金星依次出现，星球缓慢自转。地球有随地表转动的树林和山峰、独立移动的云团与卫星。长按 550 毫秒或按 O，原有封面进入水平椭圆轨道，再次长按释放。近处从球体下半部经过，远处从上方绕回。
 - 点击隐藏姓名，随机3–6秒后显示头像和悦饼，之后每次重新随机3–6秒在英文名与头像／悦饼之间切换。首次主题跟随系统；头像切换白天／动态星空并保存手动选择。悦饼为普通文字，月饼点击效果已删除。日夜头像外框使用同样的2px留白，底色跟随页面。
-- 点击 like，使用提前准备的足球；球体爆炸为1500个表面粒子，再重组成足球，完整过渡约2.15秒；玻璃随实体一同淡出和恢复。重组期间足球与目标粒子持续同步自转，灯光和倾角渐变衔接，模型清理与下一款预加载避开过渡及结束后的1秒。下一款历届世界杯球形足球：1930–2026 每届代表款及1930两种决赛用球，共24款，按年份从近到远：2026 Trionda → 2022 Al Rihla → … → 1930，1930两款保留独立条目。它们是参照实物的原创风格化模型，并非官方纹理或精确工业模型。
+- 点击 `like` 从 2026 Trionda 开始倒序看 24 款原创风格化足球。1930 年保留 Tiento 和 T-model 两款。每轮随机使用六种转场，每款持续约 2.15 秒，6000 个粒子从当前模型过渡到目标模型。近六届球面图案预先读取。下载失败时保留当前模型，再点同一入口即可重试。过渡期间延后封面纹理上传。返回透明圈可中断切换。
 - There 是普通文字，点击奖杯效果已移除。
 - everything 保持普通文字，无点击特效。
 - 点击漂浮或入轨的小图标，会随机弹出3–6张贴纸，方向、尺寸、初速度与散开距离独立随机，以较宽的礼花弧线散开，末段持续运动并渐隐，不在终点停住。星球状态按星球50／怪奇物语30／足球20抽取；足球状态按足球66／星球15／怪奇物语18归一化抽取。图集保留透明背景和原始宽高比，同一轮不重复选取同一张贴纸。键盘可通过 Celebrate 按钮操作。
@@ -30,17 +31,17 @@ npm run build
 
 ## 文件与验证
 
-`src/main.ts` 管理手势和文字；`scene.ts` 保留星空／棱镜并计算漂浮路径；`planets.ts` 在同一个 Three.js 场景渲染星体和头像；`football.ts`、`football-transition.ts`、`portrait-orbit.ts`、`stickers.ts` 分别提供足球、粒子重组、椭圆轨道和贴纸。透明圈与星体共用球心和半径，通过材质渐变衔接。
+`src/main.ts` 管理手势和文字，`scene-layout.ts` 计算星体和文字间距。`scene.ts` 绘制星空、棱镜和封面漂浮，`planets.ts` 管理场景与预热。`world-model.ts`、`world-light.ts`、`tiny-world.ts` 和 `world-scenes.ts` 建立微缩星球。`matchballs.ts`、`ball-art-panels.ts`、`ball-art-paint.ts` 和 `modern.ts` 绘制足球。`football-transition.ts` 负责粒子变换。
 
-`python -X utf8 tests/browser-smoke.py` 执行当前完整交互检查（需先连接 agent-browser）；`tests/orbit-smoke.py` 检查长按与拖拽手势。截图和验证记录放在忽略目录 `artifacts/`。真实 iPhone Safari 尚未实机验证。
+启动本地生产预览后，使用 Playwright 运行 `node tests/worlds-browser.mjs` 和 `node tests/scene-render-browser.mjs`。检查点按、长按、拖动、双击、日夜、逐款切换、减少动态效果与短屏间距。另用 `node tests/print-retry-browser.mjs` 模拟图案下载失败和重试。实机 Safari 尚待验证。
 
 ## 本地独立运行
 
-项目位于 `D:\Projects\yueb1ng-wabi`，使用独立安装的 `D:\nodejs\node.exe`。`python -X utf8 run-local.py` 启动独立预览进程；关闭终端或桌面应用不会终止该进程。`python -X utf8 run-local.py --stop` 停止本项目的预览。日志和 PID 只放在项目 `artifacts/` 目录中。
+在 Windows 项目目录执行 `python -X utf8 run-local.py`，独立预览进程会在窗口关闭后继续运行。使用 `python -X utf8 run-local.py --stop` 停止预览。日志和 PID 放在 `artifacts/`。
 
-前端静态产物在 `dist/client/`；`dist/server/` 是处理歌单及封面 API 的 Cloudflare Worker。网站运行不依赖本机或 Codex 进程。独立部署需要自行配置 R2 的 `BUCKET` 绑定及 `PLAYLIST_UPDATER_TOKEN` 密钥；不要将密钥提交到仓库。`.openai/hosting.json` 是现有 Sites 发布配置，完整 Git 历史也保留在本仓库中。
+生产构建包含前端 `dist/client/` 和 Worker `dist/server/`。服务端配置见[部署文档](DEPLOY.md)。本地 ASCII 存档可在其目录内执行 `node preview.mjs` 启动。
 
-玻璃有两束独立游动的柔光，慢速与不同轨迹，不绑定模型旋转；减弱色散与拖动弹性。回到透明圈后停止隐藏的 Three.js 绘制，Three.js 可用时不再上传冗余二维粒子画布。
+回到透明圈后暂停隐藏的 Three.js 场景绘制。下一个星体在上一颗完全隐去后准备好，再响应排队的点击。
 
 ## 地区社交入口
 

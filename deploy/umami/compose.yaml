@@ -2,7 +2,7 @@
 name: yueb1ng-analytics
 services:
   umami:
-    image: ghcr.io/umami-software/umami:3.4.1
+    image: ghcr.io/umami-software/umami:3.5.1
     ports:
       - "127.0.0.1:3001:3000"
     environment:
@@ -10,6 +10,7 @@ services:
       APP_SECRET: ${APP_SECRET:?Run setup.py first}
       TWO_FACTOR_ENCRYPTION_KEY: ${TWO_FACTOR_ENCRYPTION_KEY:?Run setup.py first}
       DISABLE_TELEMETRY: "1"
+      CLIENT_IP_HEADER: "x-real-ip"
     depends_on:
       db:
         condition: service_healthy

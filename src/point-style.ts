@@ -6,7 +6,7 @@ import { createBrush, FLOATS, seeded } from './vendor/cool-particles/brush.ts';
  * never changes from a soft particle to a solid, reflective skin.
  */
 export const dotFragment = `
-uniform float opacity;uniform float day;uniform float time;uniform float objectStyle;uniform vec3 objectInk;uniform vec3 objectGlow;
+uniform float opacity;uniform float progress;uniform float day;uniform float time;uniform float objectStyle;uniform vec3 objectInk;uniform vec3 objectGlow;
 varying vec3 vTint;varying float vLight;varying float vFacing;varying float vSeed;
 void main(){
  vec2 p=gl_PointCoord*2.-1.;float r=length(p);if(r>1.)discard;
@@ -18,6 +18,9 @@ void main(){
  night*=.70+vLight*.9;
  vec3 ink=mix(vec3(.22,.38,.59),vec3(.025,.08,.19),feature);
  vec3 tint=mix(night,ink,day);
+ // Carry material colours into and out of the luminous particle phase.
+ float edgePhase=1.-smoothstep(.0,.25,min(progress,1.-progress));
+ tint=mix(tint,vTint*(.42+vLight*.92),edgePhase*.84);
  float glint=.95+.05*sin(time*.65+vSeed*35.);
  float alpha=opacity*edge*vFacing*glint*mix(.33,1.,feature)*mix(1.,.92,objectStyle);
  gl_FragColor=vec4(tint,alpha);

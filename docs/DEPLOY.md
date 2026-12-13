@@ -1,6 +1,11 @@
 # 后端与独立部署 / Backend and deployment
 
-本项目包含静态前端和 Cloudflare Worker。现有公开网站为 [YUEB1NG](https://yueb1ng-wabi.quyue.chatgpt.site/)。从 GitHub 克隆源码不会取得该站的账号、密钥、存储或现有调度。
+[正式站](https://yueb1ng.com/) 使用 [阿里云适配器](../deploy/aliyun/README.md) 和 [Umami](../deploy/umami/README.md)。歌单通过服务器定时器更新。下面的 Cloudflare 配置供选择该部署方式的维护者使用。
+
+The live site uses the [Aliyun adapter](../deploy/aliyun/README.md) with a local refresh timer. The Cloudflare instructions are an alternative deployment option.
+
+
+本项目包含静态前端和 Cloudflare Worker。现有公开网站为 [YUEB1NG](https://yueb1ng.com/)。从 GitHub 克隆源码不会取得该站的账号、密钥、存储或现有调度。
 
 The repository contains a static frontend and Cloudflare Worker. Cloning it does not provide the hosted site's accounts, secrets, storage or existing schedule.
 

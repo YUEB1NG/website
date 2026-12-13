@@ -1,7 +1,7 @@
 export const PLAYLIST_ID='7592316248';
 const HEADERS={'User-Agent':'Mozilla/5.0','Referer':'https://music.163.com/'};
 export function safeCover(value){
- const u=new URL(value);if(!/^p[1-9]\.music\.126\.net$/.test(u.hostname)||!['https:','http:'].includes(u.protocol))throw new Error('Invalid cover origin');u.protocol='https:';u.search='?param=160y160';return u.href;
+ const u=new URL(value);if(u.username||u.password||u.port||!/^p[1-9]\.music\.126\.net$/.test(u.hostname)||!['https:','http:'].includes(u.protocol))throw new Error('Invalid cover origin');u.protocol='https:';u.search='?param=160y160';return u.href;
 }
 async function upstream(url,http){
  const r=await http(url,{headers:HEADERS,signal:AbortSignal.timeout(15000)});

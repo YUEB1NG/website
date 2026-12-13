@@ -5,7 +5,12 @@ export class Blueprint {
   private overlay=document.querySelector<HTMLElement>('#blueprint')!;
   private duration=2800;
   active=false;
-  ready=false;
+  private ready=false;
+  private skipRequested=false;
+  markReady(){
+    this.ready=true;
+    if(this.skipRequested)this.finish();
+  }
   private wipeStarted=0;
   private frame=0;
   constructor(private done:()=>void){}
@@ -47,7 +52,9 @@ export class Blueprint {
     this.overlay.style.setProperty('--wipe',`${ease*(window.innerHeight+3)}px`);
     if(p>=1)this.finish();
   }
-  finish(){if(!this.active)return;document.documentElement.dataset.opening='false';window.dispatchEvent(new Event('wabi:chrome-change'));this.active=false;cancelAnimationFrame(this.frame);this.overlay.hidden=true;this.done();}
+  finish(){if(!this.active)return;
+    if(!this.ready){this.skipRequested=true;return;}
+    this.skipRequested=false;document.documentElement.dataset.opening='false';window.dispatchEvent(new Event('wabi:chrome-change'));this.active=false;cancelAnimationFrame(this.frame);this.overlay.hidden=true;this.done();}
 }
 
 export const opening=new Blueprint(()=>window.dispatchEvent(new Event('wabi:opening-finished')));

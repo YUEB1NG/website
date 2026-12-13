@@ -5,4 +5,5 @@ document.querySelectorAll('[data-home]').forEach(link=>link.addEventListener('cl
  document.querySelector('.system-shell')?.classList.add('is-leaving');
  setTimeout(()=>location.assign(link.href),220);
 }));
-document.querySelector('[data-retry]')?.addEventListener('click',()=>location.reload());
+// A page restored from the history cache still has its previous exit class.
+window.addEventListener('pageshow',()=>document.querySelector('.system-shell')?.classList.remove('is-leaving'));

@@ -7,6 +7,7 @@ Type=simple
 User=admin
 WorkingDirectory=@RELEASE@
 Environment=YUEB1NG_DATA_DIR=@DATA@
+EnvironmentFile=-@DATA@/analytics.env
 ExecStart=@NODE@ @RELEASE@/deploy/aliyun/server.mjs
 Restart=on-failure
 RestartSec=3

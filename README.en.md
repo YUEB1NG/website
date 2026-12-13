@@ -1,14 +1,18 @@
 <p align="center"><img src="docs/brand/cover-ascii-dither-20261029.png" width="100%" alt="YUEB1NG website concept cover" /></p>
 
-Current version: point-surface planets, 26 library objects and six randomized transitions. The like link uses the theme text color. [Release and verification record](docs/development/release-20261205.md).
+[Release checks and performance](docs/development/launch-20261213.md) · [Aliyun runtime](deploy/aliyun/README.md) · [Umami](deploy/umami/README.md)
+
+This edition reduces the diameter of all ten worlds and 24 match balls by 30%. The other nine worlds now share the miniature landscape style of Earth. Each ball has artwork based on its tournament edition. The separate ASCII archive keeps the point-cloud scene. Both use the original return timing. [Latest local checks](docs/development/review-20261213-miniature.md) · [First model review](docs/development/review-20261213-worlds.md) · [Previous release](docs/development/release-20261205.md)
+
+[Local verification of the restored Wabi opening](docs/development/review-20261212-restored.md)
 
 <p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
 
 # website · YUEB1NG
 
-**Planets, music and particle objects in one interactive scene**
+**Miniature worlds, music covers and match balls**
 
-A personal website built with TypeScript, Three.js and a Cloudflare Worker. Move from a blueprint opening into a point-surface planet, music-cover orbits, particle-object transitions, text reveals and day/night themes.
+A personal website built with TypeScript, Three.js and a Cloudflare Worker. Swipe up to find Earth, hold it to gather album covers into orbit, or tap `like` to explore match balls.
 
 [Live website](https://yueb1ng.com/) · [Interaction notes](docs/INTERACTIONS.zh-CN.md) · [Backend and deployment](docs/DEPLOY.md) · [Contributing](CONTRIBUTING.md) · [Sources](SOURCES.md)
 
@@ -53,7 +57,7 @@ The frontend is emitted to `dist/client/` and the backend Worker to `dist/server
 | Drag the transparent circle upward, click Start, or press Enter / ↑ | Enter the scene |
 | Click the celestial body | Return to the circle; re-enter to explore another body |
 | Hold for 550 ms or press O | Move the same music covers into or out of an elliptical orbit |
-| Click like | Switch among 26 objects and scenes with a random particle transition |
+| Click like | Cycle through 24 designs from 2026 to 1930 with six randomized particle transitions |
 | Click the name and Learn | Reveal text or cycle Learn / Build / Share |
 | Click the avatar | Switch and save a manual theme preference |
 | Click a floating cover or Celebrate | Release stickers |
@@ -74,11 +78,13 @@ This is a Chromium mobile viewport, not physical iPhone Safari or Android accept
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/playlist` | Read the durable R2 snapshot, falling back to the bundled seed initially |
+| `GET /api/playlist` | Read the on-disk or R2 snapshot, falling back to the bundled seed initially |
 | `GET /api/covers/{songId}` | Fetch/cache known songs from allowlisted image origins |
 | `POST /api/playlist/refresh` | Authenticate a server-side update and commit only a complete playlist |
 
-Independent hosting requires a Cloudflare R2 `BUCKET` binding and a platform secret named `PLAYLIST_UPDATER_TOKEN`. Do not put its value in source, client code or URLs. Static hosting can show the frontend with local-cover fallbacks; complete playlist APIs require the Worker. [Deployment](docs/DEPLOY.md) · [Refresh behaviour](docs/playlist-refresh.md)
+Aliyun runs the Node.js adapter with a persistent local directory and a midnight refresh in Asia/Shanghai. A same-origin endpoint forwards pageviews to a local Umami service.
+
+Cloudflare hosting requires a Cloudflare R2 `BUCKET` binding and a platform secret named `PLAYLIST_UPDATER_TOKEN`. Do not put its value in source, client code or URLs. Static hosting can show the frontend with local-cover fallbacks; complete playlist APIs require the Worker. [Deployment](docs/DEPLOY.md) · [Refresh behaviour](docs/playlist-refresh.md)
 
 Daily updates require an external scheduler calling the protected endpoint. Including the updater does not enable a schedule in a new deployment. Upstream endpoints may change; failures retain the last successful snapshot.
 

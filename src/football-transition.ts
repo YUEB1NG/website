@@ -24,7 +24,7 @@ function triangleTable(geometry:THREE.BufferGeometry){
 }
 function search(areas:Float64Array,value:number){let a=0,b=areas.length-1;while(a<b){const m=(a+b)>>1;if(areas[m]<value)a=m+1;else b=m;}return a;}
 
-function surface(root:THREE.Object3D,space:THREE.Matrix4):Surface {
+function surface(root:THREE.Object3D,space:THREE.Matrix4,solid=false):Surface {
   root.updateWorldMatrix(true,true);
   const meshes:{geometry:THREE.BufferGeometry;material:THREE.MeshPhongMaterial;matrix:THREE.Matrix4;table:Triangles;end:number}[]=[];
   let total=0;
@@ -58,6 +58,8 @@ function surface(root:THREE.Object3D,space:THREE.Matrix4):Surface {
     }
     color.toArray(colors,i*3);
   }
+  // Solid match balls keep the actual panel seams and their UV colouring.
+  if(solid)return {positions,colors};
   // A Fibonacci lattice reads as a designed dot surface rather than random dust.
   // Reproject the sampled panel colours onto that stable lattice during prewarm.
   const sourcePositions=positions.slice(),sourceColors=colors.slice(),bins=new Map<string,number[]>();
@@ -120,6 +122,37 @@ function transformSurface(cached:Surface,matrix:THREE.Matrix4):Surface{
   return {positions,colors:cached.colors};
 }
 
+// A model is always rendered as a solid. The matching samples exist only
+// in CPU memory until a transition starts. No duplicate dot skin is drawn.
+export function prepareSolidSurface(object:THREE.Object3D,map?:THREE.Texture){
+  if(preparedSurfaces.has(object))return;
+  object.updateWorldMatrix(true,true);
+  if(!map){
+    preparedSurfaces.set(object,surface(object,object.matrixWorld.clone().invert(),true));
+    return;
+  }
+  const positions=new Float32Array(count*3),colors=new Float32Array(count*3);
+  let rgb:Uint8ClampedArray|undefined;
+  if(map.image instanceof HTMLImageElement){
+    const canvas=document.createElement('canvas');
+    canvas.width=256;canvas.height=128;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})!;
+    ctx.drawImage(map.image,0,0,256,128);
+    rgb=ctx.getImageData(0,0,256,128).data;
+  }
+  const c=new THREE.Color();
+  for(let i=0;i<count;i++){
+    const y=(2*i+1)/count-1,phi=i*2.3999632297,r=Math.sqrt(1-y*y);
+    positions.set([-Math.cos(phi)*r,y,Math.sin(phi)*r],i*3);
+    const x=Math.floor(((phi/(Math.PI*2))%1)*256),row=Math.floor(Math.acos(y)*128/Math.PI);
+    const base=4*(row*256+x);
+    if(rgb)c.setRGB(rgb[base]/255,rgb[base+1]/255,rgb[base+2]/255,THREE.SRGBColorSpace);
+    else c.setHex(0x68a4d6);
+    c.toArray(colors,i*3);
+  }
+  preparedSurfaces.set(object,{positions,colors});
+}
+
 export function createFootballParticles(){
     const scatter=new Float32Array(count*3),delay=new Float32Array(count);
     for(let i=0;i<count;i++){
@@ -171,7 +204,7 @@ export class FootballTransition {
     const state=transitionMotionAt(this.motion,t),u=this.points.material.uniforms;
     u.objectStyle.value=THREE.MathUtils.lerp(u.sourceOpen.value,u.targetOpen.value,THREE.MathUtils.smoothstep(t,.2,.7));
     u.gather.value=state.gather;u.burst.value=state.burst;u.scan.value=state.scan;u.twinkle.value=state.twinkle;u.motionEnvelope.value=state.envelope;u.repel.value.set(...state.repel);
-    this.points.material.uniforms.progress.value=t;this.points.material.uniforms.pointSize.value=Math.max(1.4,Math.min(2.5,radius*.030))*pixelRatio;
+    this.points.material.uniforms.progress.value=t;this.points.material.uniforms.pointSize.value=Math.max(1.45,Math.min(6,radius*.034))*pixelRatio;
     this.points.material.uniforms.opacity.value=THREE.MathUtils.smoothstep(t,0,.09)*(1-THREE.MathUtils.smoothstep(t,.82,1));
     const old=1-THREE.MathUtils.smoothstep(t,0,.13),next=THREE.MathUtils.smoothstep(t,.78,1);
     this.outgoing.forEach((base,m)=>{m.opacity=base.opacity*old;if(m instanceof THREE.ShaderMaterial&&m.uniforms.opacity)m.uniforms.opacity.value=m.opacity;});this.incoming.forEach((base,m)=>{m.opacity=base.opacity*next;if(m instanceof THREE.ShaderMaterial&&m.uniforms.opacity)m.uniforms.opacity.value=m.opacity;});

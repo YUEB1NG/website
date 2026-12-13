@@ -5,13 +5,13 @@ import vm from 'node:vm';
 const source=await readFile(new URL('../public/analytics.js',import.meta.url),'utf8');
 const valid={enabled:true,websiteId:'94db1cb1-74f4-4a40-ad6c-962362670409',scriptUrl:'https://stats.example.test/script.js',domains:['yueb1ng.com']};
 async function run({config=valid,hostname='yueb1ng.com',navigator={},disabled=null,storageError=false,networkError=false,page,pathname='/share'}={}){
- const scripts=[];let requests=0;
+ const scripts=[],sent=[];let requests=0;
  const document={documentElement:{dataset:{analyticsPage:page}},head:{append:s=>scripts.push(s)},createElement:()=>({dataset:{}}),getElementById:()=>null};
  const window={};
- const context={window,document,navigator,URL,AbortSignal,location:{hostname,origin:'https://'+hostname,pathname},localStorage:{getItem(){if(storageError)throw Error('blocked');return disabled}},fetch:async()=>{requests++;if(networkError)throw Error('offline');return {ok:true,json:async()=>config}}};
+ const context={window,document,navigator,URL,AbortSignal,location:{hostname,protocol:'https:',origin:'https://'+hostname,pathname},localStorage:{getItem(){if(storageError)throw Error('blocked');return disabled}},fetch:async(url,init)=>{requests++;sent.push({url,init});if(networkError)throw Error('offline');return {ok:true,json:async()=>config}}};
  vm.runInNewContext(source,context);
  await new Promise(resolve=>setImmediate(resolve));
- return {scripts,requests,window};
+ return {scripts,requests,window,sent};
 }
 test('disabled config, local preview and invalid endpoints never load a tracker',async()=>{
  for(const options of [
@@ -48,4 +48,13 @@ test('unknown and recovery routes use normalized names and react to later opt-ou
  assert.equal(b.window.yueb1ngBeforeAnalytics('event',{}).url,'/500.html');
  navigator.globalPrivacyControl=true;
  assert.equal(b.window.yueb1ngBeforeAnalytics('event',{}),false);
+});
+test('site relay posts a page name without paths, query, hash or browser credentials',async()=>{
+ const config={enabled:true,domains:['yueb1ng.com'],relay:'/api/pageview'};
+ const {sent,scripts}=await run({config,pathname:'/unknown'});
+ assert.equal(scripts.length,0);assert.equal(sent.length,2);
+ assert.equal(sent[1].url,'/api/pageview');
+ assert.equal(sent[1].init.credentials,'omit');assert.equal(sent[1].init.referrerPolicy,'no-referrer');
+ assert.deepEqual(JSON.parse(sent[1].init.body),{page:'/404.html'});
+ assert.equal((await run({config,navigator:{globalPrivacyControl:true}})).requests,0);
 });

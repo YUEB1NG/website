@@ -5,6 +5,7 @@ export const prismFragment = `precision highp float;
     // UNIFORMS — values passed in from React Native
     // ============================================================
     uniform sampler2D u_source;          // source content (used by RuntimeShader)
+    uniform float u_planetMix;
     uniform vec2 u_resolution;   // canvas size in pixels (width, height)
     uniform vec2 u_center;       // bubble center in pixels (x, y)
     uniform float u_radius;        // bubble radius in pixels
@@ -36,6 +37,10 @@ export const prismFragment = `precision highp float;
     // ============================================================
     // HELPER — clamp coordinates to canvas bounds
     // ============================================================
+    // Framebuffer textures have a bottom-left origin; Skia coordinates are top-left.
+    vec4 sampleSource(vec2 uv) {
+        return texture2D(u_source, vec2(uv.x, 1.0 - uv.y));
+    }
     vec2 clampCoord(vec2 coord) {
         return clamp(coord, vec2(0.0), u_resolution);
     }
@@ -72,10 +77,10 @@ export const prismFragment = `precision highp float;
         vec2 fl  = floor(adj) + 0.5;
         vec2 f   = adj - floor(adj);
 
-        vec4 tl = texture2D(u_source, clampCoord(fl) / u_resolution);
-        vec4 tr = texture2D(u_source, clampCoord(fl + vec2(1.0, 0.0)) / u_resolution);
-        vec4 bl = texture2D(u_source, clampCoord(fl + vec2(0.0, 1.0)) / u_resolution);
-        vec4 br = texture2D(u_source, clampCoord(fl + vec2(1.0, 1.0)) / u_resolution);
+        vec4 tl = sampleSource(clampCoord(fl) / u_resolution);
+        vec4 tr = sampleSource(clampCoord(fl + vec2(1.0, 0.0)) / u_resolution);
+        vec4 bl = sampleSource(clampCoord(fl + vec2(0.0, 1.0)) / u_resolution);
+        vec4 br = sampleSource(clampCoord(fl + vec2(1.0, 1.0)) / u_resolution);
 
         vec4 top = mix(tl, tr, float(f.x));
         vec4 bot = mix(bl, br, float(f.x));
@@ -241,5 +246,17 @@ export const prismFragment = `precision highp float;
         return vec4(cFinal, aFinal);
     }
 
-void main() { gl_FragColor = prism(vec2(gl_FragCoord.x, u_resolution.y - gl_FragCoord.y)); }
+void main() {
+    vec2 coord = vec2(gl_FragCoord.x, u_resolution.y - gl_FragCoord.y);
+    vec4 sky = sampleSource(coord / u_resolution);
+    // Outside the circle, its antialiasing band and its halo the result is
+    // exactly the opaque sky. Keep the full optical calculation at the rim.
+    float extent = u_radius + max(1.5, u_radius * u_shadowSpread);
+    vec2 offset = coord - u_center;
+    if (u_shape < 0.5 && dot(offset, offset) > extent * extent) {
+        gl_FragColor = sky;
+        return;
+    }
+    gl_FragColor = mix(prism(coord), sky, u_planetMix);
+}
 `;

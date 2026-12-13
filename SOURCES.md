@@ -1,5 +1,23 @@
 # Reference and port notes
 
+## Miniature landscapes and printed footballs, 13 December 2026
+
+The miniature landscapes use [Three.js](https://github.com/mrdoob/three.js) (MIT) with the existing Earth and planet maps. [Tinyplanet](https://github.com/lasseastrup/Tinyplanet), [Small World](https://github.com/paulrobello/small-world) and [soccerballs](https://github.com/johnprovazek/soccerballs) informed the technical study. The new surface details, lighting and models are built in this project. Nine 1024 × 512 WebP derivatives use the same map credits as their original JPEG counterparts. The larger JPEGs remain available for fallback. Earth retains its existing four layers.
+
+Football artwork was drawn from references in the [FIFA catalogue](https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/ball-balls-history), [adidas ball history](https://www.adidas.com/us/blog/the-complete-history-of-adidas-world-cup-match-balls), the [Brazuca design sheet](https://preview.thenewsmarket.com/Previews/ADID/DocumentAssets/310378_v2.pdf) and [World Cup Balls archive](https://www.worldcupballs.info/balls/). The project ships custom panel artwork. The photographs used for comparison stay out of the distribution. Some early designs, including 1938 and 1966, use display or retail markings for identification. Fine lettering, emblems, seams and finishes are illustrative. The designs and marks belong to their respective rights holders. This project has no official affiliation.
+
+`scripts/cup-print` projects the drawings onto the modern panel meshes. To rebuild the six colour maps, use `node scripts/cup-print/bake.mjs` with Playwright, a Chromium browser and esbuild available. The normal build uses the six checked-in WebP files under `public/ball-prints`. The site paints the 1930–2002 editions locally at runtime.
+
+## Miniature worlds and match balls, December 2026
+
+The local review uses [Three.js](https://github.com/mrdoob/three.js) under its [MIT license](https://github.com/mrdoob/three.js/blob/dev/LICENSE). New work includes `src/world-model.ts`, `src/tiny-world.ts`, `src/world-light.ts`, `src/matchballs.ts`, `src/ball-art-panels.ts` and `src/ball-art-paint.ts`. The site keeps its existing map assets, text, gestures, cover orbits and six particle transitions. The legacy football, toy planet and particle library modules are outside the main entry point's dependency graph.
+
+The design draws on the supplied Anywhere screenshot and [星布谷地](https://planet.hoyoverse.com/m/zh-cn/home) for the scale, lighting and miniature landscape. [Tinyplanet](https://github.com/lasseastrup/Tinyplanet), [soccerballs](https://github.com/johnprovazek/soccerballs) and [ballgen](https://github.com/mustitz/ballgen) were technical references. Their assets and source files are not distributed with this work.
+
+The illustrated panels reference [FIFA's ball history](https://www.fifa.com/en/tournaments/mens/worldcup/canadamexicousa2026/articles/ball-balls-history), [adidas on Trionda](https://news.adidas.com/world-cup-2026/adidas-unveils--trionda----the-official-match-ball-of-the-fifa-world-cup26-/s/27042e3a-12ba-482d-8839-8a96e056b33e) and [FIFA on Al Rihla](https://inside.fifa.com/media-releases/al-rihla-by-adidas-revealed-as-fifa-world-cup-qatar-2022-tm-official-match). Names identify editions. Panel geometry, colors and motifs are stylized interpretations. The project has no official affiliation. Third-party materials retain their existing rights under the [asset notices](docs/ASSET-NOTICES.md).
+
+The notes below describe the versions in which each change was introduced. Historical uses of "current" apply to the respective entries.
+
 ## Wabi & More
 
 - Source: https://github.com/ImCitizen13/quattro4maggi

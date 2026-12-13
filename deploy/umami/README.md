@@ -1,56 +1,31 @@
-# Umami 接入待审核
+# Umami 访问统计
 
-采用 [Umami](https://github.com/umami-software/umami)（MIT），Compose 参考官方示例。
-固定应用版本 3.4.1；数据库使用 PostgreSQL 16。上线前核对镜像支持及更新说明。
+使用 [Umami 3.5.1](https://github.com/umami-software/umami/releases/tag/v3.5.1)（MIT）及 PostgreSQL 16。阿里云站点使用本机的无特权 Podman 容器和 systemd 用户服务。Compose 模板是另一种部署方式。两者选择其一。
 
-## 当前状态
+## 统计边界
 
-前端接入和独立服务配置已准备。public/analytics-config.json 默认关闭。
-此环境没有 Docker，尚未安装/启动 Umami 数据库或控制台，也没有采集真实访客。
-这不等于“统计已安装完成”。待页面审核后再启用，当前不修改公网。
+页面只通过同源 `/api/pageview` 上报允许的页面名。Node 将请求转发给本机的 [Umami HTTP API](https://docs.umami.is/docs/api/sending-stats)。请求不含自定义访客 ID、URL 参数、片段、来源页面或 Cookie。错误页按 404 或 500 归类。服务会处理请求的 IP 和 User-Agent。不要对外公开管理端、数据库、私有配置或数据卷。
 
-## 审核通过后的安装
+浏览器启用 DNT、GPC、`umami.disabled=1` 或禁用存储时会跳过统计。缺少 `UMAMI_WEBSITE_ID` 的本地预览默认关闭。统计不可用不影响正常进入场景。
 
-需要具备 Docker Engine 和 Compose 的主机。服务独立运行，不依赖编辑器或 AI 会话。
+## 阿里云安装
 
-    cd deploy/umami
-    python3 setup.py
-    docker compose config --quiet
-    docker compose up -d
+先确认服务器有 Podman、可用的 rootless 网络、systemd 用户服务和空闲的本机端口 3001。配置用户服务在退出后继续运行，再由该普通用户执行以下命令。默认使用用户主目录中的 `yueb1ng-config/umami`、`yueb1ng-data` 与独立数据库卷。部署前备份现有配置及数据库。不要将配置目录放在静态站点下。
 
-setup.py 只创建本目录被 Git 忽略的 .env，已有文件会拒绝覆盖。
-不要将该文件、数据库、登录 Cookie 或控制台密钥提交到 GitHub。
-数据留在独立的 umami-db-data 持久卷，升级前备份；不要执行带 -v 的删除命令。
+```sh
+podman pull public.ecr.aws/docker/library/postgres:16-alpine
+podman pull ghcr.io/umami-software/umami:3.5.1
+python3 -B deploy/umami/rootless.py
+curl -fsS http://127.0.0.1:3001/api/heartbeat
+python3 -B deploy/umami/connect.py
+```
 
-控制台只绑定 127.0.0.1:3001。先通过本机浏览器或 SSH 隧道访问。
-首次登录后立即更换官方默认管理员密码，再添加 yueb1ng.com 站点。
-后台登录信息只用于管理，网页只使用公开的 Website ID。
-为统计服务配置独立 HTTPS 域名，并明确限制后台访问；不要直接开放 PostgreSQL。
+首次连接在服务器终端交互输入初始密码。脚本为新安装生成随机管理密码，保存在仅当前用户可读写的 `dashboard.password`。在正式环境通过 SSH 隧道访问管理界面，建议再启用二步验证。请使用密码管理工具保存凭据。重复执行连接检查时需要保留当前密码文件。若人工更改密码，需同步更新该文件。
 
-将 public/analytics-config.json 的 scriptUrl 设置为实际 HTTPS script.js，
-填入真实 Website ID；域名白名单保留根域名和 www。最后将 enabled 设为 true。
-重新构建和部署。现阶段不要填入占位 ID 并声称统计有效。
+`connect.py` 创建或匹配站点并生成数据目录下的 `analytics.env`。网站服务的可选 `EnvironmentFile` 指向该文件。重启网站后，核对首页、`/analytics-config.json`、统计接收响应和控制台计数。`systemctl --user status yueb1ng-db yueb1ng-umami` 用于检查服务。升级前备份 PostgreSQL、密钥、服务配置及镜像版本。
 
-## 数据边界
+## Compose 备选
 
-- 接入仅记录页面访问；不加表单、点击内容、会话录制或自定义用户标识。
-- 发送前去掉查询串、hash、referrer 和非白名单路径；未知路径归为 /404.html。
-- 尊重 DNT、GPC 和 localStorage 中值为 1 的 umami.disabled。
-- 统计脚本失败不会阻塞蓝图、星球或错误页。
-- 配置域名不匹配时不加载统计脚本，本地验收不污染正式数据。
-- HTTP 请求本身仍会向接收服务器暴露 IP 等网络信息。不得声称绝不处理 IP。
+在这个目录运行 `python3 setup.py`，再执行 `docker compose config --quiet` 和 `docker compose up -d`。配置文件仅在本地生成，禁止提交。在回环地址检查心跳，再按上面的流程完成初始化。禁止同时启动两套数据库或复用不匹配的凭据。
 
-## 启用验收
-
-1. 核对控制台心跳、数据库持久化、管理员口令和 HTTPS。
-2. 打开正式站点，确认 script.js 和 Umami /api/send 请求成功。
-3. 在控制台看到这一次页面访问；刷新后计数变化。
-4. 确认 DNT/GPC/退出统计时无发送，URL 查询串和敏感片段没有进入记录。
-5. 备份并重启服务，确认历史数据仍存在。
-
-只有以上真实服务验收通过，才把任务记录改成“统计已启用”。
-本地模拟测试只验证接入行为，不代表 Umami 服务或生产采集验证通过。
-
-参考：[安装](https://docs.umami.is/docs/install) ·
-[追踪配置](https://docs.umami.is/docs/tracker-configuration) ·
-[官方 Compose](https://github.com/umami-software/umami/blob/master/docker-compose.yml)
+参考 [安装文档](https://docs.umami.is/docs/install) · [环境变量](https://docs.umami.is/docs/environment-variables) · [管理登录](https://docs.umami.is/docs/login)
