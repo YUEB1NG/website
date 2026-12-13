@@ -8976,7 +8976,17 @@ function refreshMotion() {
 }
 
 const nextFrame = session.guard(tick);
-const resizeScene = session.guard(resize);
+const resizeScene = session.guard(() => {
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = renderer.getPixelRatio();
+  // The initial ResizeObserver notification follows the opening draw.
+  // Even writing the same size to a WebGL canvas clears its backing store.
+  if (lost || treeClock.paused || !w || !h ||
+      (w === treeFrame.value.x && h === treeFrame.value.y &&
+       canvas.width === Math.floor(w*dpr) && canvas.height === Math.floor(h*dpr))) return;
+  resize();
+  // A true rotation during hand-off must replace the held image, too.
+  if (treeClock.waiting && !motionPreference.matches) renderFrame(opening);
+});
 const changeMotion = session.guard(refreshMotion);
 
 

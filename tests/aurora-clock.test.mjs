@@ -53,3 +53,35 @@ test('a standalone tree starts normally without a parent handshake',()=>{
   page.clock.start(.25);
   assert.equal(page.advance(500),.75);
 });
+
+test('a held WebGL frame survives the initial observer callback and a real rotation',()=>{
+  const code=html.slice(html.indexOf('const resizeScene = session.guard('),html.indexOf('const changeMotion = session.guard('));
+  const canvas={clientWidth:844,clientHeight:390,width:844,height:390};
+  const size={x:844,y:390};
+  const events=[];
+  let ratio=1;
+  const treeClock={paused:false,waiting:true};
+  const resize=runInNewContext(code+'\n;resizeScene',{
+    canvas,treeClock,treeFrame:{value:size},lost:false,
+    renderer:{getPixelRatio:()=>ratio},session:{guard:fn=>fn},
+    opening:0,motionPreference:{matches:false},
+    renderFrame:t=>events.push(t),
+    resize(){
+      size.x=canvas.clientWidth;size.y=canvas.clientHeight;
+      canvas.width=Math.floor(size.x*ratio);canvas.height=Math.floor(size.y*ratio);
+      events.push('resize');
+    }
+  });
+  resize();
+  assert.deepEqual(events,[]);
+  canvas.clientWidth=390;canvas.clientHeight=844;
+  resize();resize();
+  assert.deepEqual(events,['resize',0]);
+  ratio=1.6;
+  resize();resize();
+  assert.deepEqual(events,['resize',0,'resize',0]);
+  treeClock.waiting=false;
+  canvas.clientHeight=780;
+  resize();
+  assert.deepEqual(events,['resize',0,'resize',0,'resize']);
+});
