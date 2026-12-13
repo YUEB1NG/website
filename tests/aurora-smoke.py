@@ -193,17 +193,17 @@ def exercise(browser, options):
     tap(cx, sign_y)
     tap(cx, sign_y)
     print('Double tap separation, ms:', f.evaluate('touchTimes[1]-touchTimes[0]'), flush=True)
-    f.wait_for_selector('#aurora-signature[aria-label="YUEB1NG"]', timeout=3500)
+    f.wait_for_selector('#aurora-signature[aria-label="yueb1ng"]', timeout=3500)
     p.wait_for_timeout(1100)
     shot('latin')
     latin = sig.evaluate(measure_ink)
-    assert latin[0] == 'YUEB1NG' and latin[1] > 100 and latin[2] == 0, latin
+    assert latin[0] == 'yueb1ng' and latin[1] > 100 and latin[2] == 0, latin
     latin_y = h - round(latin[3] * r)
     tap(cx, latin_y)
     tap(cx, latin_y)
     f.wait_for_selector('#aurora-signature[aria-label="悦饼"]', timeout=3500)
     p.keyboard.press('n')
-    f.wait_for_selector('#aurora-signature[aria-label="YUEB1NG"]', timeout=3500)
+    f.wait_for_selector('#aurora-signature[aria-label="yueb1ng"]', timeout=3500)
     assert set(f.locator('#aurora-dome').get_attribute('aria-keyshortcuts').split()) >= {'C', 'R', 'N'}
     p.keyboard.press('n')
     f.wait_for_selector('#aurora-signature[aria-label="悦饼"]', timeout=3500)

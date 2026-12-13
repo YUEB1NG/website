@@ -4603,6 +4603,29 @@ void main() {
 // Shared by WebGL and Canvas: the interactive surface follows the exact rendered
 // radius (CSS pixels), not the corners of a catch-all rectangle or the glow.
 const treeGesture = (() => {
+  const handwriting = {
+    y: { advance: 32, strokes: [
+      [0, 46, 5, 38, 9, 31, 11, 31, 9, 34, 2, 48, 6, 51,
+        11, 56, 22, 36, 25, 31, 23, 42, 12, 70, 4, 75,
+        -2, 79, -6, 72, 2, 65, 12, 55, 26, 51, 32, 46]
+    ] },
+    e: { advance: 21, strokes: [
+      [0, 46, 8, 44, 18, 32, 12, 31, 5, 28, -2, 46, 3, 51, 7, 56, 16, 51, 21, 46]
+    ] },
+    h: { advance: 27, strokes: [
+      [0, 46, 9, 39, 25, 15, 21, 9, 16, 4, 5, 41, 2, 53,
+        9, 42, 19, 28, 22, 32, 24, 36, 13, 47, 16, 51, 18, 55, 25, 48, 27, 46]
+    ] },
+    m: { advance: 43, strokes: [
+      [0, 46, 4, 39, 10, 29, 12, 31, 13, 33, 6, 46, 4, 52,
+        11, 41, 22, 27, 24, 32, 25, 35, 17, 48, 16, 52,
+        23, 42, 33, 28, 36, 32, 39, 37, 27, 48, 31, 51, 34, 54, 40, 48, 43, 46]
+    ] },
+    a: { advance: 26, strokes: [
+      [0, 46, 5, 40, 15, 26, 20, 34, 16, 26, 5, 30, 2, 43,
+        -2, 61, 14, 49, 21, 31, 19, 37, 12, 49, 16, 52, 18, 54, 24, 48, 26, 46]
+    ] },
+  };
   const root = document.querySelector('.experience');
   const dome = document.createElement('div');
   dome.id = 'aurora-dome';
@@ -4619,7 +4642,7 @@ const treeGesture = (() => {
 
   let tree, pending, latin = false, arc;
   const doubleMs = 350;
-  const baseline = .35; // Latin centre, measured from the crown of the glass.
+  const baseline = .37; // Latin centre, measured from the crown of the glass.
 
   // Both signatures share a pressure-sensitive nib and a warm palette. They
   // are only sampled after a deliberate hold or a change of signature.
@@ -4659,29 +4682,42 @@ const treeGesture = (() => {
         [133,28, 133,31, 128,60, 130,70, 132,83, 149,61, 159,56,
           177,44, 175,59, 155,66, 131,76, 92,78, 80,86]
       ];
-      const latinStrokes = [
-        // Y. Turn the descending hairline back into U at the y=46 join.
-        [-5,26, -13,16, 7,-2, 9,11, 11,26, 12,37, 21,29],
-        [39,6, 27,21, 13,52, 4,64, -4,74, -10,68, -4,61, 4,53, 22,52, 32,46],
-        // U / E
-        [32,46, 41,38, 54,4, 49,9, 44,15, 32,55, 45,52, 55,49, 69,14, 75,8,
-          70,23, 52,65, 73,46],
-        [107,18, 123,-1, 85,4, 84,21, 83,32, 105,25, 99,24,
-          90,22, 68,40, 77,50, 83,57, 101,52, 112,43],
-        // B. A large upper bowl and a fine strand into the foot.
-        [112,43, 119,34, 131,7, 126,9, 122,11, 117,37, 111,53],
-        [111,23, 105,8, 165,-2, 143,18, 138,24, 119,30, 122,27,
-          127,22, 161,26, 140,44, 130,53, 112,54, 118,45],
-        // 1. Short flag and flat foot, counter-rotated against the arc.
-        [155,22, 154,31, 168,10, 170,3, 169,13, 166,40, 166,49],
-        [155,51, 162,50, 170,48, 177,47],
-        // N / G. The open oval picks up the sweep of Christmas's C.
-        [182,46, 191,36, 203,5, 197,7, 191,10, 185,42, 181,52],
-        [199,9, 202,24, 205,50, 211,51, 212,36, 231,-1, 235,10],
-        [264,21, 275,8, 269,2, 256,6, 236,11, 220,36, 225,48,
-          230,63, 255,50, 260,33, 256,39, 249,53, 257,50, 263,48, 270,39, 271,35],
-        [245,36, 251,33, 262,30, 272,31]
-      ];
+      // The header and signature share the same y and e, down to their
+      // control points. Reuse the bowl of a, shoulder of m and ascender of h.
+      const latinStrokes = [];
+      if (latin) {
+        const { y, e, h, m, a } = handwriting;
+        const lead = (glyph, curves) => glyph.strokes[0].slice(0, 2 + 6*curves);
+        const script = [
+          y,
+          {advance:30, strokes:[
+            [...lead(y, 3), 22,38, 16,48, 20,52, 22,54, 27,49, 30,46]
+          ]},
+          e,
+          {advance:26, strokes:[
+            [...lead(h, 2), 6,34, 24,22, 20,39, 17,52, 4,57, 4,50,
+              5,44, 15,54, 26,46]
+          ]},
+          {advance:24, strokes:[
+            [1,29, 3,31, 8,23, 10,18, 10,27, 12,43, 12,51],
+            [5,53, 9,52, 14,50, 18,49]
+          ]},
+          {advance:29, strokes:[
+            [...lead(m, 4), 19,55, 24,50, 29,46]
+          ]},
+          {advance:30, strokes:[
+            [...lead(a, 3), 19,42, 9,70, 1,75, -5,79, -9,72, -1,65,
+              9,55, 23,51, 30,46]
+          ]}
+        ];
+        let cursor = 0;
+        for (const { advance, strokes } of script) {
+          for (const stroke of strokes) {
+            latinStrokes.push(stroke.map((v, i) => i%2 ? v : v + cursor));
+          }
+          cursor += advance;
+        }
+      }
       const vertices = [];
       let seed = 431;
       const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -4714,7 +4750,7 @@ const treeGesture = (() => {
       const palette = ['#d4c5b0','#d8ccb9','#d9d2c6','#dcd6cb','#dedad3'];
       // Like the original Merry Christmas script, wrap the Latin grains
       // around the tangent. The other signature keeps its original flat pen path.
-      arc = {radius:.68, span:1.57, height:.252, cx:134, cy:35, width:287, size:65};
+      arc = {radius:.67, span:1.57, height:.369, cx:94, cy:42, width:196, size:68};
       grains = [];
       for (let i = 0; i < Math.floor(vertices.length * 1.16); i++) {
         const dust = i >= vertices.length;
@@ -4754,7 +4790,7 @@ const treeGesture = (() => {
     signature.id = 'aurora-signature';
     signature.removeAttribute('aria-hidden');
     signature.setAttribute('role', 'img');
-    const name = latin ? 'YUEB1NG' : '悦饼';
+    const name = latin ? 'yueb1ng' : '悦饼';
     signature.setAttribute('aria-label', name);
     dome.setAttribute('aria-label', name + '。双击签名或按 N 切换中英文，轻点其它玻璃区域返回主页。' + treeHelp);
     dome.setAttribute('aria-keyshortcuts', 'C R N');
@@ -5005,6 +5041,7 @@ const treeGesture = (() => {
   window.addEventListener('resize', resize);
   resize();
   return {
+    handwriting,
     update() { if (signature) drawName(performance.now()); return yaw; },
     set tree(controls) { dropTap(); tree = controls; },
     set redraw(fn) { redraw = fn; }
@@ -8004,30 +8041,19 @@ function sampleLettering(face = 'avenir') {
 // Each letter starts with the pen position, then groups of six coordinates
 // describe cubic Béziers. Lowercase entry and exit strokes meet at y = 46.
 const glyphs = {
+  ...treeGesture.handwriting,
   M: { advance: 64, strokes: [
     [-7, 38, -17, 35, -4, 17, 8, 14, 24, 8, 12, 38, 4, 54,
       13, 38, 30, 5, 36, 6, 41, 7, 31, 42, 29, 51,
       40, 35, 56, 7, 62, 7, 68, 8, 48, 45, 51, 51, 53, 57, 62, 49, 64, 46]
   ] },
-  e: { advance: 21, strokes: [
-    [0, 46, 8, 44, 18, 32, 12, 31, 5, 28, -2, 46, 3, 51, 7, 56, 16, 51, 21, 46]
-  ] },
   r: { advance: 20, strokes: [
     [0, 46, 4, 40, 7, 31, 7, 29, 6, 36, 10, 37, 14, 34,
       11, 40, 6, 48, 8, 51, 10, 55, 17, 49, 20, 46]
   ] },
-  y: { advance: 32, strokes: [
-    [0, 46, 5, 38, 9, 31, 11, 31, 9, 34, 2, 48, 6, 51,
-      11, 56, 22, 36, 25, 31, 23, 42, 12, 70, 4, 75,
-      -2, 79, -6, 72, 2, 65, 12, 55, 26, 51, 32, 46]
-  ] },
   C: { advance: 49, strokes: [
     [40, 21, 51, 8, 45, 2, 32, 6, 12, 11, -4, 36, 1, 48,
       6, 63, 32, 54, 42, 41]
-  ] },
-  h: { advance: 27, strokes: [
-    [0, 46, 9, 39, 25, 15, 21, 9, 16, 4, 5, 41, 2, 53,
-      9, 42, 19, 28, 22, 32, 24, 36, 13, 47, 16, 51, 18, 55, 25, 48, 27, 46]
   ] },
   i: { advance: 14, strokes: [
     [0, 46, 5, 39, 8, 32, 9, 32, 8, 35, 1, 47, 3, 51, 5, 54, 12, 48, 14, 46],
@@ -8040,15 +8066,6 @@ const glyphs = {
   t: { advance: 20, strokes: [
     [0, 46, 8, 38, 16, 20, 19, 15, 16, 22, 4, 47, 7, 51, 9, 56, 18, 48, 20, 46],
     [3, 30, 10, 29, 16, 29, 24, 28]
-  ] },
-  m: { advance: 43, strokes: [
-    [0, 46, 4, 39, 10, 29, 12, 31, 13, 33, 6, 46, 4, 52,
-      11, 41, 22, 27, 24, 32, 25, 35, 17, 48, 16, 52,
-      23, 42, 33, 28, 36, 32, 39, 37, 27, 48, 31, 51, 34, 54, 40, 48, 43, 46]
-  ] },
-  a: { advance: 26, strokes: [
-    [0, 46, 5, 40, 15, 26, 20, 34, 16, 26, 5, 30, 2, 43,
-      -2, 61, 14, 49, 21, 31, 19, 37, 12, 49, 16, 52, 18, 54, 24, 48, 26, 46]
   ] },
 };
 
