@@ -14,7 +14,7 @@
 
 ## Three lines worth tapping
 
-**Hi There.** Tap the greeting. The planet sinks back into the glass dome and a Christmas tree lights up under the aurora. Drag sideways to turn the tree. Hold the dome to spell 悦饼 in gold particles inside the glass, or tap it to return to your planet or football.
+**Hi There.** Tap the greeting. The planet sinks back into the glass dome and a Christmas tree lights up under the aurora. Tap the tree to change its colours, double-tap to replay, or drag sideways to turn it. Hold the dome to reveal 悦饼. Double-tap the signature to switch between Chinese and English, or tap the clear glass to return to your planet or football.
 
 **I’m YUEB1NG.** Reveal the blurred name. In a few seconds my avatar takes its place. Tap it to switch between daylight and a starry night. The site remembers your choice.
 
@@ -29,7 +29,7 @@
 | Visit the next world | Tap the planet to leave, then enter again. The sequence includes all eight planets, the Moon and the Sun |
 | Gather or release the ring | Hold the planet for 550 ms or press `O`. Tapping a cover releases stickers instead of playing a track |
 | Open the tree by keyboard | `Tab` to `Hi There.` and press `Enter` or Space |
-| Use the keyboard in the tree scene | Press `←` or `→` to rotate. With the dome focused, hold `Enter` or Space for 550 ms to reveal the name. A short press returns you to the previous scene. Browser Back also works. |
+| Use the keyboard in the tree scene | Use `←` or `→` to rotate, `C` for colour, `R` to replay and `N` to switch the visible signature. With the dome focused, hold `Enter` or Space for 550 ms to reveal the name. A short press returns you to the previous scene. Browser Back also works. |
 
 The homepage respects your system’s reduced-motion setting for rotation and transitions. [Interaction notes in Chinese](docs/INTERACTIONS.zh-CN.md)
 
@@ -73,7 +73,7 @@ The build writes the static frontend to `dist/client/` and the Worker to `dist/s
 - [Aliyun](deploy/aliyun/README.md): the main site uses a Node.js adapter, local storage and a server timer set to midnight in Asia/Shanghai. [Umami setup](deploy/umami/README.md)
 - [Cloudflare](docs/DEPLOY.md): the alternative Worker + R2 setup needs a `BUCKET` binding, a server-side `PLAYLIST_UPDATER_TOKEN` secret and a separate scheduler. [Playlist refresh](docs/playlist-refresh.md)
 
-[Tree interactions and cover motion](docs/development/review-20261213-aurora-round2.md) · [Showcase notes](docs/development/review-20261213-showcase.md) · [Local tree checks](docs/development/review-20261213-aurora.md) · [Earlier production checks](docs/development/release-20261213.md) · [Development archive](docs/development/README.md)
+[Tree gestures and rendering checks](docs/development/review-20261213-aurora-round3.md) · [Tree interactions and cover motion](docs/development/review-20261213-aurora-round2.md) · [Showcase notes](docs/development/review-20261213-showcase.md) · [Local tree checks](docs/development/review-20261213-aurora.md) · [Earlier production checks](docs/development/release-20261213.md) · [Development archive](docs/development/README.md)
 
 [Contributing](CONTRIBUTING.md) · [Credits](SOURCES.md) · [Asset notices](docs/ASSET-NOTICES.md). Fonts, artwork, maps and third-party code retain their own terms. This repository does not grant a blanket MIT license.
 
