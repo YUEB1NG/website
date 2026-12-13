@@ -51,42 +51,6 @@ body { background: var(--night); }
 
 
 
-.code-panel {
-  position: absolute;
-  z-index: 2;
-  top: 17%;
-  left: clamp(26px, 3.2vw, 70px);
-  width: clamp(250px, 23vw, 370px);
-  color: #acbcb0;
-  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: clamp(10px, .92vw, 15px);
-  line-height: 2.05;
-  text-shadow: 0 0 16px rgba(50, 98, 71, .3);
-}
-.code-heading {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 17px;
-  padding-bottom: 9px;
-  color: #d7dfd1;
-  border-bottom: 1px solid var(--line);
-  font-size: 1.12em;
-  font-weight: 700;
-  letter-spacing: .02em;
-}
-.code-heading-rule { display: block; width: 36px; height: 1px; background: #a6bca6; }
-.code-line { display: grid; grid-template-columns: 32px 1fr auto; min-height: 1.9em; opacity: 0; transform: translateY(6px); transition: opacity 650ms var(--ease-out), transform 650ms var(--ease-out); white-space: nowrap; }
-.code-line.is-visible { opacity: .84; transform: translateY(0); }
-.code-line.active-line.is-visible { opacity: 1; }
-.line-number { color: #627b69; user-select: none; }
-.keyword { color: #9bc6a5; }
-.comment { color: #879b8b; }
-.code-spacer { min-height: .6em; }
-.caret { display: none; height: 1.15em; width: 1px; margin: .45em 0 0 3px; background: #c6d8c3; animation: blink 1.1s steps(1) infinite; }
-.active-line.is-visible .caret { display: block; }
-@keyframes blink { 50% { opacity: 0; } }
-
 .sr-only {
   position: absolute;
   width: 1px;
@@ -100,29 +64,13 @@ body { background: var(--night); }
 
 
 
-@media (max-width: 1100px) {
-  .code-panel { left: 24px; width: 240px; font-size: 10px; }
-}
-
-@media (max-width: 950px) {
-  
-  .code-panel { display: none; }
-  
-
-}
-
 @media (max-width: 699px) {
   
   .vignette { background: linear-gradient(to bottom, transparent 68%, rgba(4, 10, 7, .20)); }
 
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .code-line { transform: none; transition: opacity 200ms var(--ease-out); }
-  .caret { animation: none; }
-}
-
-.compatible-tree .code-panel, .compatible-tree .vignette { display: none; }
+.compatible-tree .vignette { display: none; }
 #startup-note {
   position: absolute; z-index: 5; top: 48%; left: 50%; transform: translate(-50%, -50%);
   width: min(88%, 32em); margin: 0; text-align: center; color: #d1dbd5;
@@ -142,24 +90,6 @@ body { background: var(--night); }
 
       
       
-
-      <aside class="code-panel" aria-hidden="true">
-        <div class="code-heading"><span>noel.js</span><span class="code-heading-rule"></span></div>
-        <div class="code-line" data-at="1.6"><span class="line-number">01</span><span><span class="comment">// Christmas Eve</span></span></div>
-        <div class="code-line" data-at="2.0"><span class="line-number">02</span><span><span class="keyword">const</span> tree = <span class="keyword">new</span> Pine();</span></div>
-        <div class="code-line code-spacer" data-at="2.25"><span class="line-number">03</span><span></span></div>
-        <div class="code-line" data-at="2.4"><span class="line-number">04</span><span><span class="keyword">const</span> wind = dust.drift();</span></div>
-        <div class="code-line" data-at="2.65"><span class="line-number">05</span><span><span class="keyword">await</span> wind.rise();</span></div>
-        <div class="code-line" data-at="5.65"><span class="line-number">06</span><span>silver.grow(tree);</span></div>
-        <div class="code-line" data-at="6.25"><span class="line-number">07</span><span>gold.weave(garland);</span></div>
-        <div class="code-line code-spacer" data-at="6.55"><span class="line-number">08</span><span></span></div>
-        <div class="code-line" data-at="7.15"><span class="line-number">09</span><span>blue.light(bulbs);</span></div>
-        <div class="code-line" data-at="7.45"><span class="line-number">10</span><span>ruby.hang(ornaments);</span></div>
-        <div class="code-line" data-at="9.25"><span class="line-number">11</span><span>copper.grow(trunk);</span></div>
-        <div class="code-line" data-at="12.02"><span class="line-number">12</span><span>tree.tip = star();</span></div>
-        <div class="code-line" data-at="13.05"><span class="line-number">13</span><span>sky.wake(aurora);</span></div>
-        <div class="code-line active-line" data-at="14.37"><span class="line-number">14</span><span>dust.write(greeting);</span><span class="caret"></span></div>
-      </aside>
 
       <h1 class="sr-only" lang="en">Merry Christmas</h1>
     </main>
@@ -5310,7 +5240,27 @@ function startCompatibleTree(canvas) {
     };
   }
 
-  function drawFlight(t, project, scale) {
+  function drawFootlight(t, base, scale, r) {
+    const light = smooth(5.25,8.1,t)*(1-smooth(9.8,11.4,t));
+    if (light <= 0 || r <= 0) return;
+    ctx.save();
+    ctx.translate(base.x,base.y+r);
+    const glow = ctx.createLinearGradient(-r,0,r,0);
+    for (const [stop,alpha] of [[0,0],[.13,.03],[.41,.75],[.5,1],[.59,.75],[.87,.03],[1,0]])
+      glow.addColorStop(stop,'rgba(75,135,100,'+alpha+')');
+    ctx.strokeStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0,0,r,-Math.PI*.84,-Math.PI*.16);
+    const width = Math.max(1.4,scale*.009);
+    for (let i=7;i>0;i--) {
+      ctx.globalAlpha = .038*light*(1-i/8);
+      ctx.lineWidth = width*i;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawFlight(t, project, scale, w, h, r) {
     if (t > 5.35) return;
     const p = clamp01((t - 1.35) / 3.55);
     const release = smooth(1.1, 1.75, t);
@@ -5318,7 +5268,7 @@ function startCompatibleTree(canvas) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const s of sparks) {
-      const tail = Math.min(p, 0.19) * s.lag;
+      const tail = Math.min(p, .094) * s.lag;
       const head = flight(p - tail, s.lane);
       const orbit = s.drift + 1.3 * t;
       const drift = (1 - release) * (0.025 + 0.22 * s.lag);
@@ -5328,7 +5278,8 @@ function startCompatibleTree(canvas) {
       const point = project(x, y, head.z + drift * Math.cos(orbit));
       const r = (0.5 + 0.001 * scale) * s.size;
       ctx.fillStyle = colors[s.lane % 4];
-      ctx.globalAlpha = fade * (0.12 + 0.7 * (1 - s.lag)) * (0.3 + 0.7 * release);
+      const gap = Math.hypot(point.x-w*.5,h-point.y)-r;
+      ctx.globalAlpha = fade * smooth(.04*r,.31*r,gap) * (0.12 + 0.7 * (1 - s.lag)) * (0.3 + 0.7 * release);
       ctx.fillRect(point.x, point.y, r, r);
     }
     ctx.globalAlpha = fade * release;
@@ -5384,8 +5335,9 @@ function startCompatibleTree(canvas) {
     }
     const top = project(0, 1, 0), base = project(0, 0, 0);
     drawSky(ctx, sky, t, w, h, scale, top);
+    drawFootlight(t, base, scale, arc.radius);
     drawTree(ctx, tree, t, project, scale);
-    drawFlight(t, project, scale);
+    drawFlight(t, project, scale, w, h, arc.radius);
     drawCrest(t, project, scale);
     drawCompatiblePrism(ctx, w, h, arc.radius, motion.matches ? 0 : t);
     drawFinale(ctx, sky, t, w, h, scale, top, base);
@@ -5781,6 +5733,7 @@ const grainVertex = /* glsl */ `
   attribute vec3 aColor;
   uniform sampler2D uFlow;
   uniform float uTime, uDpr, uBufferHeight;
+  uniform vec3 uPrism;
   varying vec3 vColor;
   varying float vAlpha, vAngle, vAspect;
 
@@ -5803,7 +5756,10 @@ const grainVertex = /* glsl */ `
     dart=pow(dart,3.);
     float meander=.037*sin(elapsed*(1.9+rate)+phase)
                  +.014*sin(elapsed*4.2+seed*15.0);
-    float lag=aGroup.y-meander-scatter*(.185*dart-.035);
+    // Keep each rising knot close to its leader. Restore the full original
+    // spacing gradually so the tree-building strands keep their own timing.
+    float climb=1.-smoothstep(tip+.02,tip+2.3,uTime);
+    float lag=(aGroup.y-meander-scatter*(.185*dart-.035))*(1.-.66*climb);
     float arrival=deposited ? start+aGroup.y : uTime-lag;
     float age=deposited ? uTime-arrival : max(lag,0.);
     float travelAt=clamp((arrival-start)/duration,0.,1.);
@@ -5855,6 +5811,14 @@ const grainVertex = /* glsl */ `
     }
     life *= smoothstep(start,start+.105,uTime) *
             (1.-smoothstep(finish+.25,finish+1.4,uTime));
+    // The mobile camera tracks much closer to the glass. Fade individual
+    // grains before the halo, rather than cutting an entire tail in half.
+    vec2 fromGlass=(gl_Position.xy/gl_Position.w+vec2(0.,1.))*.5*uPrism.xy;
+    float clearance=length(fromGlass)-uPrism.z;
+    float edge=smoothstep(.04,.31,clearance/max(uPrism.z,1.));
+    float airborne=1.-smoothstep(tip-.05,tip+.58,arrival);
+    life*=mix(1.,edge*(1.-smoothstep(.31,.65,age)),airborne);
+    life*=1.-.18*climb;
     float facet=.83+.17*sin(elapsed*(2.3+rate)+phase+seed*21.);
     float head=1.-smoothstep(-.04,.22,age);
     float catchLight=pow(.5+.5*cos(elapsed*4.8+phase*1.4+seed*6.),12.)*eddy;
@@ -5884,8 +5848,9 @@ const grainFragment = /* glsl */ `
     gl_FragColor=vec4(vColor,coverage);
   }`;
 
-function createComet(scene) {
+function createComet(scene, prismSize) {
   const uniforms = {
+    uPrism: prismSize,
     uFlow: {value: makeFlowMap()},
     uTime: {value: 0},
     uDpr: {value: 1},
@@ -7193,7 +7158,7 @@ function mountainLayer(scene, wave, peaks, z, front) {
   return [body,pencil];
 }
 
-function createStage(scene) {
+function createStage(scene, prismSize) {
   const time={value:0};
   const wave={value:0};
   const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
@@ -7229,22 +7194,36 @@ function createStage(scene) {
       [12,1.0],[17,.21],[23,.62],[31,-.41],[53,-.66]],-9.4,true)
   ];
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(32, 24), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false,
-    uniforms: { uTime: time },
+  // Project the original contact patch at the foot of the trunk. Its radius
+  // is the live hemisphere radius, not an ellipse foreshortened by the camera.
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    transparent:true, depthTest:false, depthWrite:false,
+    uniforms: { uTime:time, uPrism:prismSize },
     vertexShader: `
-      varying vec2 surface;
+      uniform vec3 uPrism;
+      varying vec2 fromCentre;
+      varying float worldScale;
       void main() {
-        surface = position.xy;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        vec4 anchor = projectionMatrix * modelViewMatrix * vec4(0.,0.,0.,1.);
+        worldScale = .5 * uPrism.y * projectionMatrix[1][1] / anchor.w;
+        float r = uPrism.z;
+        vec2 offset = vec2(position.x*r, position.y*(.33*r+14.) - .28*r);
+        fromCentre = offset + vec2(0.,r);
+        gl_Position = vec4(anchor.xy / anchor.w + 2.*offset / uPrism.xy,0.,1.);
       }`,
     fragmentShader: `
-      varying vec2 surface;
+      varying vec2 fromCentre;
+      varying float worldScale;
+      uniform vec3 uPrism;
       uniform float uTime;
       float hash(vec2 p) { return fract(sin(dot(p,vec2(82.3,22.7)))*4375.73); }
       void main(){
-        vec2 p = surface;
-        float pool = exp(-dot(p,p*vec2(.18,.35)));
+        float r = uPrism.z;
+        float angle = atan(fromCentre.x,fromCentre.y);
+        float altitude = length(fromCentre)-r;
+        float horizon = 1.-smoothstep(.39,1.03,abs(angle));
+        vec2 p = vec2(angle*r/max(1.,worldScale),altitude/max(2.,.085*worldScale));
+        float pool = exp(-dot(p,p*vec2(.18,.35)))*horizon;
         float grain = hash(floor(p*139.));
         float contact = exp(-dot(p,p*vec2(2.6,4.)));
         float glints = pow(grain,28.)*smoothstep(.1,.8,pool);
@@ -7257,10 +7236,10 @@ function createStage(scene) {
         c += vec3(.114,.044,.016)*woodLight*landed*cooling*(.54+.62*grain);
         c *= 1.-.81*contact;
         float sceneLight=smoothstep(${STAR_IMPACT.toFixed(2)},${(STAR_IMPACT+1.8).toFixed(2)},uTime);
-        gl_FragColor=vec4(c,pool*.49*smoothstep(7.1,10.1,uTime)*(1.-.62*sceneLight));
+        gl_FragColor=vec4(c,pool*.66*smoothstep(7.1,10.1,uTime)*(1.-sceneLight));
       }`
   }));
-  floor.rotation.x = -Math.PI / 2;
+  floor.frustumCulled = false;
   floor.position.y = -3.98;
   floor.renderOrder = -3;
   scene.add(floor);
@@ -7305,6 +7284,7 @@ function createStage(scene) {
   scene.add(motes);
   return { update(t, pixelRatio) {
     wave.value=skyWaveRadius(t);
+    floor.visible=t>7.1 && t<STAR_IMPACT+1.8;
     for(const ridge of ridges) ridge.visible=t>=STAR_IMPACT;
     time.value = t;
     ratio.value = pixelRatio;
@@ -7741,9 +7721,11 @@ composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const prism = createTreePrism(THREE, renderer, session);
 
-const atmosphere = createStage(scene);
+// CSS-space dimensions shared by the rising grains and the transient ground.
+const prismSize = {value:new THREE.Vector3(1,1,1)};
+const atmosphere = createStage(scene, prismSize);
 const prelude = createPrelude(scene);
-const comet = createComet(scene);
+const comet = createComet(scene, prismSize);
 const pine = createPine(scene);
 const trunk = createTrunk(scene);
 const ornaments = createOrnaments(scene, pine);
@@ -7756,10 +7738,6 @@ const lettering = createLettering(scene, requestedFace);
 const summit = createSummit(scene);
 const aurora = createAurora(scene);
 const layers = [atmosphere, spindrift, prelude, comet, pine, trunk, summit, aurora, lettering].filter(Boolean);
-const cues = [...document.querySelectorAll('[data-at]')].map(node => ({
-  node, at: Number(node.dataset.at), visible: false
-}));
-
 const mix = THREE.MathUtils.lerp;
 const ease = (a, b, t) => THREE.MathUtils.smoothstep(t, a, b);
 const focus = new THREE.Vector3();
@@ -7788,6 +7766,7 @@ function resize() {
   spindrift?.resize(width, height, finalHeight, finalX, finalY);
   renderer.setSize(width, height, false);
   composer.setSize(width, height);
+  prismSize.value.set(width,height,arc.radius);
   prism.resize(width,height,arc.radius);
   if (motionPreference.matches) renderFrame(settledTime);
 }
@@ -7836,12 +7815,6 @@ function renderFrame(t) {
   renderer.toneMappingExposure = 1.04;
   composer.render();
   prism.draw(motionPreference.matches ? 0 : t);
-  for (const cue of cues) {
-    const visible = t >= cue.at;
-    if (visible === cue.visible) continue;
-    cue.node.classList.toggle('is-visible', visible);
-    cue.visible = visible;
-  }
 }
 
 function tick(now) {
