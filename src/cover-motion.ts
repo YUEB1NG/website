@@ -65,8 +65,11 @@ export function easeCoverContacts(frames:CoverFrame[],dt:number){
       const step=Math.min(108*dt,.5*overlap*strength)*(dx<0?-1:1);
       a.trialX+=step;b.trialX-=step;
       const weight=strength*Math.min(1,4*overlap/diameter);
-      a.brake+=(.32-a.brake)*weight;
-      b.brake+=(.32-b.brake)*weight;
+      // The front portrait keeps climbing while its follower yields. Equal
+      // braking traps two neighbours together when their flight speeds match.
+      const bias=.12*Math.max(-1,Math.min(1,2*dy/diameter));
+      a.brake+=(.20+bias-a.brake)*weight;
+      b.brake+=(.20-bias-b.brake)*weight;
     }
   }
   for(const f of frames){

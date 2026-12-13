@@ -117,3 +117,13 @@ test('crowded crossings share one lateral budget per portrait, even after a miss
     }
   }
 });
+
+test('the trailing cover yields more than the leader, regardless of slot order',()=>{
+  for(const reverse of [false,true]){
+    const leading=portrait(),following=portrait();
+    leading.x=100;following.x=102;leading.y=50;following.y=69;
+    easeCoverContacts(reverse?[leading,following]:[following,leading],1/60);
+    assert.ok(following.brake>leading.brake&&leading.brake>0);
+    assert.ok(following.brake<=.32);
+  }
+});
