@@ -5821,16 +5821,19 @@ function startCompatibleTree(canvas) {
     if (light <= 0 || r <= 0) return;
     ctx.save();
     ctx.translate(base.x,base.y+r);
-    const glow = ctx.createLinearGradient(-r,0,r,0);
-    for (const [stop,alpha] of [[0,0],[.13,.03],[.41,.75],[.5,1],[.59,.75],[.87,.03],[1,0]])
-      glow.addColorStop(stop,'rgba(75,135,100,'+alpha+')');
+    // A little reflected light under the trunk, not a second horizon.
+    const span = Math.min(.53*r,.20*scale);
+    const glow = ctx.createLinearGradient(-span,0,span,0);
+    for (const [stop,alpha] of [[0,0],[.1,.06],[.25,.43],[.4,.87],[.5,1],[.6,.87],[.75,.43],[.9,.06],[1,0]])
+      glow.addColorStop(stop,'rgba(116,143,137,'+alpha+')');
     ctx.strokeStyle = glow;
     ctx.beginPath();
-    ctx.arc(0,0,r,-Math.PI*.84,-Math.PI*.16);
-    const width = Math.max(1.4,scale*.009);
-    for (let i=7;i>0;i--) {
-      ctx.globalAlpha = .038*light*(1-i/8);
-      ctx.lineWidth = width*i;
+    ctx.arc(0,0,r,-Math.PI*.71,-Math.PI*.29);
+    const depth = Math.max(5,Math.min(.085*r,.033*scale));
+    for (let i=12;i>0;i--) {
+      const u = i/13;
+      ctx.globalAlpha = .043*light*u*(1-u);
+      ctx.lineWidth = 2*depth*u;
       ctx.stroke();
     }
     ctx.restore();
@@ -7889,22 +7892,27 @@ function createStage(scene, prismSize) {
         float r = uPrism.z;
         float angle = atan(fromCentre.x,fromCentre.y);
         float altitude = length(fromCentre)-r;
-        float horizon = 1.-smoothstep(.39,1.03,abs(angle));
-        vec2 p = vec2(angle*r/max(1.,worldScale),altitude/max(2.,.085*worldScale));
-        float pool = exp(-dot(p,p*vec2(.18,.35)))*horizon;
+        // A short pool of reflected colour. Its arc follows the glass,
+        // but its footprint is also bounded by the projected trunk scale.
+        float span = max(1.,min(.58*r,1.62*worldScale));
+        float depth = clamp(.145*worldScale,4.,.025*r+7.);
+        vec2 p = vec2(angle*r/span, altitude/depth);
+        float pool = exp(-dot(p,p*vec2(2.35,1.22))) *
+                     (1.-smoothstep(.58,1.03,abs(p.x))) *
+                     (1.-smoothstep(1.,1.9,abs(p.y)));
         float grain = hash(floor(p*139.));
-        float contact = exp(-dot(p,p*vec2(2.6,4.)));
-        float glints = pow(grain,28.)*smoothstep(.1,.8,pool);
-        vec3 c = vec3(.016,.030,.023) + pool * vec3(.020,.036,.024);
-        c += vec3(.035,.029,.015) * glints * (.5+.5*grain);
+        float contact = exp(-dot(p,p*vec2(14.,2.)));
+        float glints = pow(grain,28.)*smoothstep(.2,.9,pool);
+        vec3 c = vec3(.018,.024,.024) + pool * vec3(.020,.032,.029);
+        c += vec3(.013,.011,.008) * glints;
         float landed = smoothstep(${(WOOD_TOUCH-.16).toFixed(2)},${(WOOD_TOUCH+.23).toFixed(2)},uTime);
         float cooling = 1.-.70*smoothstep(${WOOD_SET.toFixed(2)},${(WOOD_SET+.86).toFixed(2)},uTime);
-        vec2 litGround = p-vec2(-.11,-.11);
-        float woodLight = exp(-dot(litGround,litGround*vec2(3.4,6.6)));
-        c += vec3(.114,.044,.016)*woodLight*landed*cooling*(.54+.62*grain);
-        c *= 1.-.81*contact;
+        vec2 litGround = p-vec2(-.06,-.16);
+        float woodLight = exp(-dot(litGround,litGround*vec2(10.,2.8)));
+        c += vec3(.039,.018,.006)*woodLight*landed*cooling*(.85+.15*grain);
+        c *= 1.-.31*contact;
         float sceneLight=smoothstep(${STAR_IMPACT.toFixed(2)},${(STAR_IMPACT+1.8).toFixed(2)},uTime);
-        gl_FragColor=vec4(c,pool*.66*smoothstep(7.1,10.1,uTime)*(1.-sceneLight));
+        gl_FragColor=vec4(c,pool*.34*smoothstep(7.1,10.1,uTime)*(1.-sceneLight));
       }`
   }));
   floor.frustumCulled = false;
