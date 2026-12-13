@@ -1,4 +1,4 @@
-import { coverDiameter, coverEnvelope, easeCoverContacts, freshCover, type CoverFrame } from './cover-motion';
+import { coverEnvelope, easeCoverContacts, freshCover, projectCover, type CoverFrame, type CoverPath } from './cover-motion';
 import { prismFragment } from './prism';
 import { planetY, worldRadius } from './scene-layout';
 import { floatingCoversReady, onFloatingCovers, refreshCoverSlot } from './assets';
@@ -11,7 +11,7 @@ uniform vec2 resolution; uniform float time; uniform float pixelRatio; uniform s
 float hash12(vec2 p){vec3 p3=fract(vec3(p.x,p.y,p.x)*.1031);p3+=dot(p3,vec3(p3.y,p3.z,p3.x)+33.33);return fract((p3.x+p3.y)*p3.z);}
 void main(){vec2 p=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y);vec2 q=p/pixelRatio;float d=pow(hash12(q),3.);float mult=.55+.45*(sin(.22*time+q.x+q.y)+1.)*.5;d=smoothstep(.99,1.,d)*mult;vec4 image=texture2D(layer,p/resolution);gl_FragColor=vec4(mix(mix(vec3(d),vec3(.957,.965,.98)-vec3(d*.12),day),image.rgb,image.a),1.);}`;
 
-type Particle = { image: HTMLImageElement; bearing:number; diameter:number; phase:number; progress:number; delay:number; speed:number; x:number; y:number; endX:number; endY:number };
+type Particle = CoverPath & {image:HTMLImageElement; phase:number; progress:number; delay:number; speed:number};
 export interface Frame { x:number; y:number; radius:number; active:boolean; time:number; dt:number; reduced:boolean; tiltX:number; tiltY:number; day:boolean; planetMix:number; orbit:boolean; threeParticles:boolean }
 export type ParticleFrame=CoverFrame;
 
@@ -43,7 +43,7 @@ export class Scene {
     this.gl=canvas.getContext('webgl',{alpha:false,antialias:false,powerPreference:'low-power',preserveDrawingBuffer:true});
     this.ready=floatingCoversReady.then(({images})=>{
       images.forEach((image,index)=>{
-        this.particles.push({image,bearing:(index*.61803398875+.29)%1,diameter:0,phase:0,progress:0,delay:index*200,speed:.000252*(.5+Math.random()*1.3),x:0,y:0,endX:0,endY:0});
+        this.particles.push({image,bearing:(index*.61803398875+.29)%1,diameter:0,drift:0,scaleSample:0,phase:0,progress:0,delay:index*200,speed:.000252*(.5+Math.random()*1.3),x:0,y:0,endX:0,endY:0});
         this.particleFrames.push(freshCover());
         this.reset(this.particles[this.particles.length-1]);
       });
@@ -103,22 +103,21 @@ export class Scene {
     this.canvas.width=w;this.canvas.height=h;
     const gl=this.gl;
     if(gl&&!this.lost){gl.viewport(0,0,w,h);gl.bindTexture(gl.TEXTURE_2D,this.source!);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindFramebuffer(gl.FRAMEBUFFER,this.framebuffer!);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,this.source!,0);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('Incomplete scene framebuffer');gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
-    this.particles.forEach(p=>this.reset(p));
+    // Reproject each cover in place. Resetting all births on resize would send
+    // every already-unlocked slot back to the horizon in the same frame.
+    this.particles.forEach(p=>this.project(p));
   }
   private reset(p:Particle){
-    // Birth points are fixed to the wide resting horizon, independent of dragging.
-    // Interleave bearings so each new cover has space even during a slow orbit.
-    const cy=planetY(this.height),cx=this.width*.5;
+    p.drift=(Math.random()-.5)*.13;
+    p.phase=Math.random()*Math.PI*2;
+    p.scaleSample=Math.random();
+    p.progress=0;
+    this.project(p);
+  }
+  private project(p:Particle){
     const type=this.height<=350?18:this.height<=520?20:this.height<=650?24:this.width<=400?26:28;
     const radius=worldRadius(this.width,this.height,2.4*type);
-    const lane=((p.bearing+this.spread)%1)*2-1;
-    const angle=lane*1.60+(Math.random()-.5)*.13;
-    const spread=Math.min(cx*.92,Math.max(cx*.73,radius*1.7));
-    p.phase=Math.random()*Math.PI*2;
-    p.diameter=coverDiameter(this.width,this.height,Math.random());
-    p.x=cx+Math.sin(angle)*radius*.97;
-    p.y=cy-Math.cos(angle)*radius*.94;
-    p.endX=cx+spread*lane;p.endY=-p.diameter*.58;p.progress=0;
+    projectCover(p,this.width,this.height,radius,planetY(this.height),this.spread);
   }
   render(frame:Frame){
     this.orbitMix=frame.reduced?(frame.orbit?1:0):this.orbitMix+((frame.orbit?1:0)-this.orbitMix)*(1-Math.exp(-frame.dt*1.6));

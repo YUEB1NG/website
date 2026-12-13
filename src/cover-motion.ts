@@ -14,6 +14,21 @@ export function coverDiameter(w:number,h:number,sample:number){
   return ceiling*(.78+.22*sample);
 }
 
+// Geometry changes on a viewport resize; lifetime and random birth choices do not.
+export type CoverPath={
+  bearing:number; drift:number; scaleSample:number;
+  x:number; y:number; endX:number; endY:number; diameter:number;
+};
+export function projectCover(p:CoverPath,w:number,h:number,radius:number,cy:number,rotation:number){
+  const cx=w*.5, lane=((p.bearing+rotation)%1)*2-1;
+  const angle=lane*1.60+p.drift;
+  const spread=Math.min(cx*.92,Math.max(cx*.73,radius*1.7));
+  p.diameter=coverDiameter(w,h,p.scaleSample);
+  p.x=cx+Math.sin(angle)*radius*.97;
+  p.y=cy-Math.cos(angle)*radius*.94;
+  p.endX=cx+spread*lane;p.endY=-p.diameter*.58;
+}
+
 export function coverEnvelope(f:CoverFrame,diameter:number,progress:number,clearance:number){
   // Bring details in with opacity, not by growing a dot into an album cover.
   const k=Math.max(0,Math.min(1,progress/.16,(1-progress)/.18,clearance));

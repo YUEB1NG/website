@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {coverDiameter,coverEnvelope,easeCoverContacts,freshCover} from '../src/cover-motion.ts';
+import {coverDiameter,coverEnvelope,easeCoverContacts,freshCover,projectCover} from '../src/cover-motion.ts';
 
 test('birth sizes vary gently and stay legible over the full visible flight',()=>{
   for(const [w,h] of [[320,568],[390,844],[1440,900],[844,390],[1920,1080]]){
@@ -58,4 +58,24 @@ test('release is gradual over 750ms, independent of refresh rate, with clean reb
     }
     assert.equal(b.brake,0);assert.equal(b.offsetX,0);
   }
+});
+
+test('viewport reflow preserves the 25 distinct flights and restores the original paths exactly',()=>{
+  const paths=Array.from({length:25},(_,i)=>({
+    bearing:(i*.61803398875+.29)%1,drift:(i-12)*.005,scaleSample:i/25,
+    phase:i*.24,progress:.05+i*.035,delay:i*200,
+  }));
+  for(const p of paths)projectCover(p,390,844,86,337.6,.28);
+  const original=structuredClone(paths);
+  for(const p of paths)projectCover(p,1024,720,79.6,288,.28);
+  assert.equal(new Set(paths.map(p=>p.progress)).size,25);
+  for(const [i,p] of paths.entries()){
+    assert.equal(p.progress,original[i].progress);
+    assert.equal(p.phase,original[i].phase);
+    assert.equal(p.scaleSample,original[i].scaleSample);
+    assert.notEqual(p.diameter,original[i].diameter);
+    assert.ok(p.endX>=0&&p.endX<=1024);
+    projectCover(p,390,844,86,337.6,.28);
+  }
+  assert.deepEqual(paths,original);
 });
