@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/brand/cover-ascii-dither-20261029.png" width="100%" alt="YUEB1NG 个人主页概念封面" /></p>
 
-[2026-12-13 发布与性能验证](docs/development/launch-20261213.md) · [阿里云运行说明](deploy/aliyun/README.md) · [Umami](deploy/umami/README.md)
+[正式站验证](docs/development/release-20261213.md) · [2026-12-13 发布与性能验证](docs/development/launch-20261213.md) · [阿里云运行说明](deploy/aliyun/README.md) · [Umami](deploy/umami/README.md)
 
 10 个星体和 24 款足球直径均缩小了 30%。星体沿用地球的微缩景观风格，足球按各届比赛用球重绘。点云版单独保留为 ASCII。两版沿用加速前的回落节奏。[模型验收](docs/development/review-20261213-miniature.md) · [初版验收](docs/development/review-20261213-worlds.md) · [上一版发布记录](docs/development/release-20261205.md)
 

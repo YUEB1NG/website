@@ -1,0 +1,76 @@
+{
+  "verifiedAt": "2026-12-13T14:40:31+08:00",
+  "timezone": "Asia/Shanghai",
+  "sourceCommit": "e9a350c1dcb660d511491fe5cb45a6bff66cb55e",
+  "previousProduction": "33b64515b956c4396f98a0f501ccacd8d59ae4a0",
+  "github": {
+    "workflow": "https://github.com/YUEB1NG/website/actions/runs/49077194516",
+    "status": "success",
+    "checks": [
+      "npm ci",
+      "build",
+      "unit tests",
+      "runtime archive",
+      "playlist module syntax"
+    ]
+  },
+  "release": {
+    "host": "Aliyun",
+    "packageBytes": 24953958,
+    "sha256": "b9a861d8a34e89802201488774f8c35726ce30565a7810cd5d3df8f5f259402c",
+    "runtimeFiles": 244,
+    "runtimeBytes": 26055498,
+    "sortedManifestSha256": "c0b9e763a8d8804c300cf5b10fcdf7f57ae6ae4de8801bf216a43cd2a769ca7e",
+    "verified": true,
+    "web": "active",
+    "proxy": "active",
+    "timer": "active",
+    "lastRefreshResult": "success",
+    "playlistCount": 139,
+    "nextScheduledAt": "2026-12-14T00:00:00+08:00"
+  },
+  "browser": {
+    "viewportCount": 8,
+    "physicalDevicesTested": false,
+    "unitTestsPassed": 44,
+    "localRequests": 245,
+    "localUnexpectedResponses": 0,
+    "publicRequests": 32,
+    "publicUnexpectedResponses": 0,
+    "publicByteComparisons": 18,
+    "regionalDestinations": [
+      "X",
+      "Douyin"
+    ],
+    "registrationFinalHttpStatus": 200,
+    "publicScene": [
+      "Earth",
+      "Trionda"
+    ],
+    "archiveFilesVerified": 590
+  },
+  "analytics": {
+    "name": "Umami",
+    "version": "3.5.1",
+    "loopbackOnly": true,
+    "heartbeat": 200,
+    "relay": 204,
+    "firstPageviews": 0,
+    "afterVisit": 1,
+    "afterReload": 2,
+    "afterServiceRestart": 2,
+    "dataScope": "Controlled browser checks only"
+  },
+  "cleanup": {
+    "method": "Recycle Bin and XDG Trash",
+    "localBytes": 186982630,
+    "serverBytes": 264168096
+  },
+  "usage": {
+    "scope": "unrecorded",
+    "tokens": null,
+    "turns": null,
+    "billedAmount": null,
+    "durationSeconds": null
+  }
+}

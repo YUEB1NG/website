@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/brand/cover-ascii-dither-20261029.png" width="100%" alt="YUEB1NG website concept cover" /></p>
 
-[Release checks and performance](docs/development/launch-20261213.md) · [Aliyun runtime](deploy/aliyun/README.md) · [Umami](deploy/umami/README.md)
+[Production verification](docs/development/release-20261213.md) · [Release checks and performance](docs/development/launch-20261213.md) · [Aliyun runtime](deploy/aliyun/README.md) · [Umami](deploy/umami/README.md)
 
 This edition reduces the diameter of all ten worlds and 24 match balls by 30%. The other nine worlds now share the miniature landscape style of Earth. Each ball has artwork based on its tournament edition. The separate ASCII archive keeps the point-cloud scene. Both use the original return timing. [Latest local checks](docs/development/review-20261213-miniature.md) · [First model review](docs/development/review-20261213-worlds.md) · [Previous release](docs/development/release-20261205.md)
 
