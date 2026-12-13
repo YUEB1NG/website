@@ -5815,18 +5815,31 @@ function startCompatibleTree(canvas) {
   // 背景光幕与字形只采样一次；动画时移动光幕，让字粒飞回采样点。
   function makeSky() {
     const veil = document.createElement('canvas');
-    veil.width = 900;
-    veil.height = 320;
+    // A compact, pre-sampled pair of folded curtains. The ribbon's lower
+    // edge and the distant hills share the WebGL horizon, even after a loss.
+    veil.width = 1440;
+    veil.height = 640;
     const brush = veil.getContext('2d');
     for (let i = 0; i < 1600; i++) {
-      const x = random(), fold = Math.sin(9 * x + 1.4 * Math.sin(5 * x));
-      const foot = 223 + 40 * fold + 24 * Math.sin(17 * x);
-      const length = 28 + 105 * (.5 + .5 * Math.sin(13 * x + .8)) ** 2;
-      brush.fillStyle = x < .64 ? '#7ca6ae' : '#8f85b7';
+      const far = i % 5 < 2, phase = far ? 2.17 : 0;
+      const s = (random() - .5) * 36;
+      const bend = .66*s + phase + .24*Math.sin(.32*s-phase);
+      const x = s + 1.32*Math.sin(bend) + .28*Math.sin(1.43*bend);
+      const foot = (far ? 520 : 223) - 36*Math.sin(.42*s+.8*phase) - 18*Math.cos(.87*s+.7*phase);
+      const length = Math.min(foot - (far ? 320 : 0), 139 + 46*Math.sin(.35*s+.7*phase) + 25*Math.cos(1.18*bend));
+      const lean = .15 + .30*Math.sin(.34*s+phase) + .26*Math.cos(.66*s-.5*phase);
+      const left = 720 + x*40;
+      brush.fillStyle = far ? '#8269be' : (Math.cos(.5*s) < -.4 ? '#4aaccd' : '#31ddba');
+      brush.globalAlpha = .025;
+      brush.beginPath();
+      brush.moveTo(left-1, foot);
+      brush.lineTo(left+1, foot);
+      brush.lineTo(left+length*lean, foot-length);
+      brush.fill();
       for (let j = 0; j < 19; j++) {
-        const rise = random(), bend = rise * (9 * fold + 11 * rise);
-        brush.globalAlpha = (.10 + .40 * random()) * (1 - rise) ** 2;
-        brush.fillRect(x * 900 + bend, foot - rise * length, .65 + random(), 1 + 2 * rise);
+        const rise = random() ** 1.35;
+        brush.globalAlpha = (.17 + .75 * random()) * (1 - rise) ** 1.35;
+        brush.fillRect(left + rise*length*lean, foot-rise*length, .7+random(), 1.25+rise);
       }
     }
     const {positions, aspect} = sampleHandLettering(), letters = [];
@@ -5844,18 +5857,22 @@ function startCompatibleTree(canvas) {
     ctx.fillRect(0, 0, w, h);
     ctx.save();
     if (lit > 0) {
-      ctx.globalAlpha = lit * .85;
-      ctx.drawImage(sky.veil, -w * .05, h * (-.06 + .02 * Math.sin(t * .13)), w * 1.1, h * .65);
-      ctx.globalAlpha = lit * .34;
-      ctx.drawImage(sky.veil, -w * .24, h * (.04 + .025 * Math.cos(t * .17)), w * 1.4, h * .76);
+      const span = Math.max(w*1.16, h*1.84);
+      const horizon = .29 + .035 * smooth(1.5, 2.1, h/w);
+      ctx.globalAlpha = lit * .63;
+      ctx.drawImage(sky.veil, 0,320,1440,320, (w-span)/2 + .004*span*Math.cos(t*.22),
+        h*(horizon-.34+.004*Math.cos(t*.17)), span, h*.37);
+      ctx.globalAlpha = lit * .92;
+      ctx.drawImage(sky.veil, 0,0,1440,320, (w-span)/2 + .005*span*Math.sin(t*.20),
+        h*(horizon-.32+.004*Math.sin(t*.13)), span, h*.36);
       ctx.globalAlpha = lit;
       for (let ridge = 0; ridge < 2; ridge++) {
-        ctx.fillStyle = ridge ? '#000000' : '#09121b';
+        ctx.fillStyle = ridge ? '#000000' : '#02050c';
         ctx.beginPath();
         ctx.moveTo(0, h);
-        for (let i = 0; i <= 38; i++) {
-          const x = i / 38, edge = .05 * Math.sin(12*x + ridge) + .018 * Math.sin(45*x + 2*ridge);
-          ctx.lineTo(w * x, h * (.58 + .1 * ridge + edge + .012 * Math.cos(i * 2.5)));
+        for (let i = 0; i <= 72; i++) {
+          const x = (i / 72 - .5), edge = .035 * Math.cos(17*x + ridge) + .012 * Math.sin(55*x + 2*ridge);
+          ctx.lineTo(w*.5 + span*x, h * (horizon - .032 + .085 * ridge + edge + .005*Math.cos(i*2.5)));
         }
         ctx.lineTo(w, h);
         ctx.fill();
