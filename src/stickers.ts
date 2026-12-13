@@ -27,7 +27,11 @@ export function pickStickerCategory(mode:'planet'|'football',random=Math.random)
 export function stickerCount(random=Math.random){return 3+Math.floor(random()*4);}
 export async function loadStickers():Promise<StickerPools>{
   const entries=await Promise.all((['football','planet','stranger'] as const).map(async category=>{
-    const atlas=await new THREE.TextureLoader().loadAsync(`/stickers/${category==='football'?'argentina':category}-atlas.png`);
+    // Lossless WebP retains every RGBA sample and the original atlas UVs.
+    // Retry only the missing sheet, once, against the original PNG.
+    const stem=`/stickers/${category==='football'?'argentina':category}-atlas`;
+    const loader=new THREE.TextureLoader();
+    const atlas=await loader.loadAsync(stem+'.webp').catch(()=>loader.loadAsync(stem+'.png'));
     atlas.colorSpace=THREE.SRGBColorSpace;atlas.generateMipmaps=false;atlas.minFilter=THREE.LinearFilter;
     const frames=category==='football'?stickerFrames:extraFrames[category];
     const textures=frames.map(frame=>{

@@ -187,3 +187,7 @@ Juice supplied a generated reference through its official API. Incorporated only
 ## Release correction, 2026-12-05
 
 The like accent from the Juice review was reverted at the user's request. It now uses the existing day/night text color, including hover; press and caption transitions remain. Earlier local-review entries describe historical snapshots. Current delivery status: docs/development/release-20261205.md.
+
+### Sticker atlas transport
+
+The three WebP atlases under `public/stickers/` are lossless delivery derivatives of the matching original PNGs in that directory. Their artwork, permissions, UV windows and dimensions are unchanged. Each decoded 1536 × 1024 RGBA buffer was checked byte-for-byte against the original. Reproduction with ImageMagick: `magick input.png -define webp:lossless=true -define webp:method=6 -define webp:exact=true -strip output.webp`. Only the corresponding PNG is retried if a WebP fails.
