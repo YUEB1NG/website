@@ -46,7 +46,7 @@ let flipIndex=0,pressedOrb=false;
 // This excursion never advances the planet index or discards a football.
 let toTree=false,fromTree=false;
 const homeVisible=()=>active&&!toTree;
-let tapTimer:ReturnType<typeof setTimeout>|undefined,lastTapAt=0,lastTapX=0,lastTapY=0,lastDoubleBurst=-Infinity;
+let tapTimer:ReturnType<typeof setTimeout>|undefined,lastTouchEnd=0,lastTapAt=0,lastTapX=0,lastTapY=0,lastDoubleBurst=-Infinity;
 function cancelTap(){if(tapTimer!==undefined)clearTimeout(tapTimer);tapTimer=undefined;}
 function doubleSceneTap(x:number,y:number){
   cancelTap();lastTapAt=0;
@@ -199,7 +199,20 @@ function syncObject(){lastObjectName=planets.objectName;if(active)orb.setAttribu
 likeButton.addEventListener('click',()=>{likeButton.setAttribute('aria-busy','true');planets.nextFootball(reduced);syncObject();});
 $('#celebrate').addEventListener('click',()=>planets.celebrate(0,reduced));
 for(const event of ['contextmenu','selectstart','dragstart','copy'])document.addEventListener(event,e=>e.preventDefault());
+// End ownership without turning a cancelled drag into a scene tap. Clear
+// it before releasing capture: the resulting loss event is not a new input.
+function cancelSceneGesture(){
+  clearHold();cancelTap();lastTapAt=lastTouchEnd=0;
+  const id=pointer;
+  pointer=null;dragging=moved=held=pressedOrb=false;pressedParticle=null;
+  if(id===null)return;
+  if(app.hasPointerCapture(id))app.releasePointerCapture(id);
+  targetX=width/2;targetY=homeVisible()?planetY(height):height;
+  vx=vy=0;
+  if(reduced){x=targetX;y=targetY;}
+}
 app.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary){cancelSceneGesture();return;}
   if(blueprint.active||e.button!==0||pointer!==null)return;
   const el=e.target as HTMLElement;cancelTap();
   if(el.closest('a,button')&&el!==orb&&el!==start){lastTapAt=0;return;}
@@ -219,9 +232,9 @@ app.addEventListener('pointermove',e=>{
 });
 function endDrag(e:PointerEvent){
   if(pointer!==e.pointerId)return;
+  if(e.type==='pointercancel'){cancelSceneGesture();return;}
   clearHold();
   dragging=false;pointer=null;if(app.hasPointerCapture(e.pointerId))app.releasePointerCapture(e.pointerId);
-  if(e.type==='pointercancel'){setActive(active);return;}
   if(moved)setActive(targetY<(planetY(height)+height)/2);else{if(!held)sceneTap(e);targetY=active?planetY(height):height;targetX=width/2;}
 }
 orb.addEventListener('contextmenu',e=>e.preventDefault());
@@ -229,18 +242,21 @@ app.addEventListener('dblclick',e=>{
   e.preventDefault();const el=e.target as HTMLElement;
   if(active&&e instanceof MouseEvent&&(!el.closest('a,button')||el===orb))doubleSceneTap(e.clientX,e.clientY);
 });
-let lastTouchEnd=0;
 document.addEventListener('touchend',e=>{
   if(aurora.open||(e.target instanceof Element&&e.target.closest('#tree-toggle'))){lastTouchEnd=0;return;}
   const now=performance.now();if(e.touches.length===0&&now-lastTouchEnd<300)e.preventDefault();lastTouchEnd=now;
 },{passive:false});
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});
-document.addEventListener('touchstart',e=>{if(e.touches.length>1){e.preventDefault();clearHold();cancelTap();}},{passive:false});
+document.addEventListener('touchstart',e=>{
+  if(e.touches.length>1){if(e.cancelable)e.preventDefault();cancelSceneGesture();}
+},{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
-window.addEventListener('pagehide',()=>{clearHold();cancelTap();pointer=null;dragging=false;});
+window.addEventListener('blur',cancelSceneGesture);
+window.addEventListener('pagehide',cancelSceneGesture);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelSceneGesture();});
 window.addEventListener('pageshow',()=>{pointer=null;dragging=false;x=targetX=width/2;y=targetY=homeVisible()?planetY(height):height;vx=vy=0;});
 app.addEventListener('pointerup',endDrag);app.addEventListener('pointercancel',endDrag);
-app.addEventListener('lostpointercapture',()=>{if(dragging){dragging=false;pointer=null;setActive(active);}});
+app.addEventListener('lostpointercapture',e=>{if(e.pointerId===pointer)cancelSceneGesture();});
 app.addEventListener('wheel',e=>{if(blueprint.active)return;e.preventDefault();if(Math.abs(e.deltaY)>12)setActive(e.deltaY>0);},{passive:false});
 window.addEventListener('keydown',e=>{
   if(aurora.open)return;

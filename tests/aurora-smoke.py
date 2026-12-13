@@ -100,6 +100,33 @@ def exercise(browser, options):
     assert not errors and not tree_requests, (errors, tree_requests)
     original = p.evaluate('[wabi.planet.name,wabi.theme,wabi.orbit]')
     print(prefix, original, flush=True)
+    if cdp and not live:
+        # The scene owns only a single, uninterrupted touch. A second
+        # finger used to turn the first one's release into a planetary exit.
+        ax, ay = map(round, p.evaluate('[wabi.position.x,wabi.position.y]'))
+        touch('Start', ax, ay)
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [
+            {'x': ax, 'y': ay, 'id': 1}, {'x': ax+54, 'y': ay, 'id': 2}]})
+        touch('End')
+        p.wait_for_timeout(420)
+        assert p.evaluate('[wabi.state,wabi.planet.name,wabi.theme,wabi.orbit]') == ['revealed', *original]
+
+        # Simulate the document lifecycle: headless browser tabs do not
+        # reliably become hidden when another page gets focus.
+        touch('Start', ax, ay)
+        p.evaluate("""()=>{
+          Object.defineProperty(document,'hidden',{value:true,configurable:true});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        p.wait_for_timeout(850)
+        p.evaluate("""()=>{
+          delete document.hidden;
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        touch('End')
+        p.wait_for_timeout(420)
+        assert p.evaluate('[wabi.state,wabi.planet.name,wabi.theme,wabi.orbit]') == ['revealed', *original]
+        print('Two fingers and a simulated hidden hold left the home scene intact', flush=True)
     if live:
         p.wait_for_function("wabi.planet.orbitPortraits.length>=4", timeout=60000)
         sizes = p.evaluate('wabi.planet.orbitPortraits.map(s=>s.size*wabi.position.radius)')
