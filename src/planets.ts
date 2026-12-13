@@ -7,7 +7,7 @@ import { makeWorld, maps, bodies as planetNames, type World } from './world-mode
 import { limb } from './world-light';
 import { createMotionPicker } from './particle-motions';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadStickers, pickStickerCategory, stickerCount, type StickerPools } from './stickers';
+import { firstBurst, loadStickers, pickStickerCategory, stickerCount, type StickerPools } from './stickers';
 import { portraitOrbit, PORTRAIT_LAYER } from './portrait-orbit';
 import { FootballTransition, createFootballParticles, prepareDissolve, prepareSolidSurface } from './football-transition';
 
@@ -42,6 +42,8 @@ export class Planets {
   private coverUploadsDuringMorph=0;
   private pendingCovers=new Map<number,THREE.Texture>();
   private coverSwapAges:number[]=Array(COVER_SLOTS).fill(1);
+  private stickersStarted=false;
+  private starter:THREE.Texture[]=[];
   private charmMaps:StickerPools={planet:[],stranger:[],football:[]};
   private ambient=new THREE.HemisphereLight(0xd0e2ff,0x584566,1.0);
   private light=new THREE.DirectionalLight(0xffdfb5,2.6);
@@ -122,7 +124,7 @@ export class Planets {
         const texture=this.coverTexture(image);this.naturalMaps[i]=texture;
         const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:true,depthWrite:false,alphaTest:.04,toneMapped:false}));sprite.layers.set(PORTRAIT_LAYER);sprite.renderOrder=2;sprite.userData.particle=i;sprite.visible=false;this.scene.add(sprite);this.orbitSprites[i]=sprite;
       })).catch(()=>{});
-    void this.ready.then(()=>loadStickers()).then(textures=>{this.charmMaps=textures;}).catch(()=>{});
+    if(this.renderer)void firstBurst().then(textures=>{this.starter=textures;}).catch(()=>{});
 
     onPreparedCover(image=>{this.coverTexture(image);});
     onFloatingCovers(({images,birth})=>{
@@ -419,13 +421,23 @@ export class Planets {
     const objects:THREE.Object3D[]=[...this.orbitSprites.filter(s=>s.visible),...this.group.children.filter(s=>s.visible)];const hit=this.raycaster.intersectObjects(objects,true).find(h=>h.object.visible);
     return hit?.object instanceof THREE.Sprite&&typeof hit.object.userData.particle==='number'?hit.object.userData.particle as number:null;
   }
+  private requestStickers(){
+    if(this.stickersStarted)return;
+    this.stickersStarted=true;
+    void loadStickers(this.charmMaps);
+  }
   celebrateAt(x:number,y:number,reduced:boolean){
     const r=this.canvas.getBoundingClientRect();
     const at=new THREE.Vector3(this.camera.left+(x-r.left)/r.width*(this.camera.right-this.camera.left),this.camera.top-(y-r.top)/r.height*(this.camera.top-this.camera.bottom),3);
     this.celebrate(-1,reduced,at);
   }
   celebrate(index:number,reduced:boolean,at?:THREE.Vector3){
-    const origin=this.orbitSprites[index];if((!origin&&!at)||!this.charmMaps.football.length)return;if(origin)origin.userData.pop=1;
+    if(!this.available)return;
+    this.requestStickers();
+    const origin=this.orbitSprites[index];
+    const loaded=Object.values(this.charmMaps).flat();
+    if(!loaded.length&&!this.starter.length)return;
+    if(origin)origin.userData.pop=1;
     // Stickers are screen-space keepsakes. Growing the model must not also
     // triple the size of a burst or force every flight into a vertical line.
     const unit=Math.min(55,Math.min(this.width,this.height)*.14)*(this.camera.right-this.camera.left)/this.width;
@@ -434,10 +446,14 @@ export class Planets {
     const used=new Set<THREE.Texture>(),mode=this.footballTransition?.diagnostics.targetVisible?'football':this.mode;
     for(let i=0;i<count;i++){
       const category=pickStickerCategory(mode),pool=this.charmMaps[category].filter(t=>!used.has(t));
-      const choices=pool.length?pool:this.charmMaps.football,map=choices[Math.floor(Math.random()*choices.length)];used.add(map);categories.push(category);
+      // A missing sheet must never suppress the two healthy pools. The
+      // inlined preview also covers a slow connection or complete outage.
+      const choices=pool.length?pool:(loaded.length?loaded:this.starter).filter(t=>!used.has(t));
+      const map=choices[Math.floor(Math.random()*choices.length)];
+      used.add(map);categories.push(map.userData.category);
       const material=new THREE.SpriteMaterial({map,transparent:true,depthTest:false,depthWrite:false,toneMapped:false,rotation:(Math.random()-.5)*.32});
       const sprite=new THREE.Sprite(material);sprite.layers.set(PORTRAIT_LAYER);sprite.renderOrder=3;
-      const from=(at??origin!.position).clone();from.z=3;
+      const from=(at??origin?.position??this.group.position).clone();from.z=3;
       const margin=.42*unit,offset=new THREE.Vector3();let best=-Infinity;
       // Rejection sampling avoids off-screen directions and nearly identical paths.
       for(let attempt=0;attempt<48;attempt++){
@@ -481,6 +497,7 @@ export class Planets {
     if(this.group.position.x!==cx||this.group.position.y!==cy)this.staticSurface=undefined;
     this.group.position.set(cx,cy,0);this.group.visible=mix>0;
     if(!this.available)return;
+    if(mix>.001&&!this.stickersStarted)this.requestStickers();
     // Only reuse a composited, completely still reduced-motion frame. Timers,
     // cover swaps, DOM captions and all normal-motion scenes continue to tick.
     const still=reduced&&mix===1&&orbitMix===0&&!this.footballTransition&&!this.pendingFootball&&!this.bursts.length;
@@ -571,5 +588,5 @@ export class Planets {
   }
   get available(){return !!this.renderer&&!this.lost;}
   get objectName(){const edition=editions[this.footballIndex];return this.mode==='planet'?planetNames[this.index]:edition.name;}
-  get diagnostics(){const visible=this.orbitSprites.filter(s=>s.visible),depths=visible.map(s=>s.position.z);return {covers:coverDiagnostics(),renderer:this.available?'threejs':'fallback',name:this.objectName,mode:this.mode,index:this.index,rotation:this.rotation,ready:!!this.focus,loadedSurfaces:this.worlds.size,modelStyle:'miniature-worlds',warmedPlanets:[...this.warmedPlanets],surfaceTexture:this.focus?.ground.material.uniforms.albedo.value.name||null,year:this.mode==='football'?editions[this.footballIndex].year:null,panelCount:this.keepsake?.userData.panelCount,daylight:this.daylight,activeModel:this.mode==='football'?this.keepsake?.name:this.focus?.root.name,modelAngle:this.mode==='football'?this.keepsake?.rotation.y:this.focus?.ground.rotation.y,objectLibrary:footballPlayOrder.map(i=>editions[i].name),lastMotion:this.lastMotion,orbitAngle:this.orbitAngle,orbitCount:visible.length,orbitDepth:[Math.min(...depths),Math.max(...depths)],depthTest:this.orbitSprites.every(s=>s.material.depthTest),orbitMix:this.orbitMix,objectCount:editions.length,bursts:this.bursts.length,stickersLoaded:Object.values(this.charmMaps).reduce((n,p)=>n+p.length,0),stickerPools:Object.fromEntries(Object.entries(this.charmMaps).map(([k,v])=>[k,v.length])),lastBurst:this.lastBurst,stickerMotion:this.bursts.map(b=>({age:b.age,life:b.life,x:b.sprite.position.x,y:b.sprite.position.y,opacity:b.sprite.material.opacity})),orbitPortraits:visible.map(s=>({x:s.position.x-this.group.position.x,y:s.position.y-this.group.position.y,z:s.position.z,size:s.scale.x})),surfaceMix:this.surfaceMix,surfaceScale:this.group.scale.x,footballTransition:this.footballTransition?.diagnostics??null,pendingFootball:this.pendingFootball,footballCache:this.footballCache.size,lastFootballClickMs:this.lastFootballClickMs,maintenance:{...this.maintenance,retired:this.retired.size,coverUploads:this.coverUploads,coverUploadsDuringMorph:this.coverUploadsDuringMorph,coverTextures:this.coverTextures.size},renderPose:{targetWorld:(this.footballTransition?.target??this.keepsake)?.matrixWorld.elements.slice()??null,ambient:this.ambient.intensity,light:this.light.intensity,tilt:this.group.rotation.z},shaderPrograms:this.renderer?.info.programs?.length,particlePositions:visible.slice(0,3).map(s=>({x:s.position.x,y:s.position.y,z:s.position.z,opacity:s.material.opacity}))};}
+  get diagnostics(){const visible=this.orbitSprites.filter(s=>s.visible),depths=visible.map(s=>s.position.z);return {covers:coverDiagnostics(),renderer:this.available?'threejs':'fallback',name:this.objectName,mode:this.mode,index:this.index,rotation:this.rotation,ready:!!this.focus,loadedSurfaces:this.worlds.size,modelStyle:'miniature-worlds',warmedPlanets:[...this.warmedPlanets],surfaceTexture:this.focus?.ground.material.uniforms.albedo.value.name||null,year:this.mode==='football'?editions[this.footballIndex].year:null,panelCount:this.keepsake?.userData.panelCount,daylight:this.daylight,activeModel:this.mode==='football'?this.keepsake?.name:this.focus?.root.name,modelAngle:this.mode==='football'?this.keepsake?.rotation.y:this.focus?.ground.rotation.y,objectLibrary:footballPlayOrder.map(i=>editions[i].name),lastMotion:this.lastMotion,orbitAngle:this.orbitAngle,orbitCount:visible.length,orbitDepth:[Math.min(...depths),Math.max(...depths)],depthTest:this.orbitSprites.every(s=>s.material.depthTest),orbitMix:this.orbitMix,objectCount:editions.length,bursts:this.bursts.length,starterStickers:this.starter.length,stickersLoaded:Object.values(this.charmMaps).reduce((n,p)=>n+p.length,0),stickerPools:Object.fromEntries(Object.entries(this.charmMaps).map(([k,v])=>[k,v.length])),lastBurst:this.lastBurst,stickerMotion:this.bursts.map(b=>({age:b.age,life:b.life,x:b.sprite.position.x,y:b.sprite.position.y,opacity:b.sprite.material.opacity})),orbitPortraits:visible.map(s=>({x:s.position.x-this.group.position.x,y:s.position.y-this.group.position.y,z:s.position.z,size:s.scale.x})),surfaceMix:this.surfaceMix,surfaceScale:this.group.scale.x,footballTransition:this.footballTransition?.diagnostics??null,pendingFootball:this.pendingFootball,footballCache:this.footballCache.size,lastFootballClickMs:this.lastFootballClickMs,maintenance:{...this.maintenance,retired:this.retired.size,coverUploads:this.coverUploads,coverUploadsDuringMorph:this.coverUploadsDuringMorph,coverTextures:this.coverTextures.size},renderPose:{targetWorld:(this.footballTransition?.target??this.keepsake)?.matrixWorld.elements.slice()??null,ambient:this.ambient.intensity,light:this.light.intensity,tilt:this.group.rotation.z},shaderPrograms:this.renderer?.info.programs?.length,particlePositions:visible.slice(0,3).map(s=>({x:s.position.x,y:s.position.y,z:s.position.z,opacity:s.material.opacity}))};}
 }

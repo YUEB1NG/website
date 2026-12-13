@@ -13,7 +13,7 @@ const cache=new Map<string,Promise<HTMLImageElement>>();
 const historyKey='yueb1ng-cover-history';
 function readHistory():string[]{try{const a=JSON.parse(localStorage.getItem(historyKey)??'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string').slice(-55):[];}catch{return [];}}
 let pool:Cover[]=fallback,current:CoverSet,checking=false,started=false,orbit=false,loading=0,epoch=0;
-const picker=new CoverPicker(pool,readHistory()),reserved=new Set<string>();
+const picker=new CoverPicker(pool,readHistory()),reserved=new Set<string>(),failed=new Set<string>();
 let ready:{song:Cover;image:HTMLImageElement}[]=[];
 function saveHistory(){historyTimer=undefined;if(motionBusy){historyTimer=setTimeout(saveHistory,500);return;}try{localStorage.setItem(historyKey,JSON.stringify(picker.history));}catch{/* Private browsing can disable storage. */}}
 function remember(song:Cover){picker.shown(song);if(!historyTimer)historyTimer=setTimeout(saveHistory,250);}
@@ -40,27 +40,43 @@ export const floatingCoversReady=new Promise<CoverSet>((resolve,reject)=>{resolv
 export function loadFloatingCovers(){
  if(coversStarted)return;coversStarted=true;
  void (async()=>{
- const songs:Cover[]=[],used=new Set<string>(picker.uniqueCount>=picker.history.length+COVER_SLOTS?picker.history:[]);
- for(let i=0;i<Math.min(COVER_SLOTS,picker.uniqueCount);i++){const song=picker.take(used);if(!song)break;songs.push(song);used.add(coverKey(song));remember(song);}
- const images=await Promise.all(songs.map(coverImage));current={images,songs,updatedAt:''};
+ const used=new Set<string>(picker.uniqueCount>=picker.history.length+COVER_SLOTS?picker.history:[]);
+ const take=()=>{
+   const song=picker.take(used);
+   if(song)used.add(coverKey(song));
+   return song;
+ };
+ const decode=async(song:Cover|undefined)=>{
+   if(!song)return;
+   try{return {song,image:await coverImage(song)};}
+   catch{failed.add(coverKey(song));return;}
+ };
+ // Keep successful artwork in its original slot. If one file is missing,
+ // make one bounded pass for substitutes, never recurse through the pool.
+ const slots=await Promise.all(Array.from({length:COVER_SLOTS},()=>decode(take())));
+ const missing=slots.flatMap((pair,i)=>pair?[]:[i]).slice(0,6);
+ await Promise.all(missing.map(async i=>{slots[i]=await decode(take());}));
+ const visible=slots.filter(pair=>pair!==undefined);
+ current={images:visible.map(pair=>pair.image),songs:visible.map(pair=>pair.song),updatedAt:''};
+ current.songs.forEach(remember);
  fillQueue();return current;
  })().then(resolveCovers,rejectCovers);
 }
 export function onFloatingCovers(listener:(set:CoverSet)=>void){listeners.add(listener);}
 export function setCoverOrbitMode(value:boolean){orbit=value;}
 function fillQueue(){
- if(!current||document.hidden||motionBusy)return;
+ if(!current?.images.length||document.hidden||motionBusy)return;
  while(ready.length+loading<16&&loading<3){
-  const song=picker.take(new Set([...current.songs.map(coverKey),...reserved]));if(!song)break;
+  const song=picker.take(new Set([...current.songs.map(coverKey),...reserved,...failed]));if(!song)break;
   const key=coverKey(song),generation=epoch;reserved.add(key);loading++;
-  void coverImage(song).then(async image=>{await waitForQuiet();for(const prepare of preparers){await waitForQuiet();await prepare(image);}if(generation===epoch)ready.push({song,image});}).catch(()=>{}).finally(()=>{
+  void coverImage(song).then(async image=>{await waitForQuiet();for(const prepare of preparers){await waitForQuiet();await prepare(image);}if(generation===epoch)ready.push({song,image});}).catch(()=>{if(generation===epoch)failed.add(key);}).finally(()=>{
    loading--;if(generation===epoch&&!ready.some(c=>coverKey(c.song)===key))reserved.delete(key);
    // A network failure must not start an unbounded retry loop.
   });
  }
 }
 export function refreshCoverSlot(index:number,birth=true){
- if(!current||document.hidden||orbit)return;
+ if(!current||index<0||index>=current.images.length||document.hidden||orbit)return;
  const next=ready.shift();if(!next){fillQueue();return;}
  reserved.delete(coverKey(next.song));
  const images=[...current.images],songs=[...current.songs];images[index]=next.image;songs[index]=next.song;
@@ -76,11 +92,12 @@ export async function syncFloatingCovers(){
   if(songs.length!==data.total)return;
   const changed=songs.length!==pool.length||songs.some((s,i)=>s.id!==pool[i]?.id||coverKey(s)!==coverKey(pool[i]));
   pool=songs;current.updatedAt=data.updatedAt;
-  if(changed){epoch++;ready=[];reserved.clear();picker.update(pool);fillQueue();}
+  if(changed){epoch++;ready=[];reserved.clear();failed.clear();picker.update(pool);fillQueue();}
  }catch{/* Keep the complete saved pool when the service is unavailable. */}finally{checking=false;}
 }
 export function startCoverUpdates(){
  if(started)return;started=true;void syncFloatingCovers();
+ window.addEventListener('online',()=>{failed.clear();fillQueue();});
  setInterval(fillQueue,800);
  setInterval(()=>{if(!document.hidden)void syncFloatingCovers()},60*60*1000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){void syncFloatingCovers();fillQueue();}});

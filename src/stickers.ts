@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import extraFrames from './sticker-frames.json';
+import previewURL from './first-burst.png?inline';
 
 // UV windows over the supplied sheet's transparent extraction. Keep internal whites.
 // Coordinates refer to the 1536 × 1024 atlas; sprites retain each sticker's aspect ratio.
@@ -25,21 +26,43 @@ export function pickStickerCategory(mode:'planet'|'football',random=Math.random)
   return value<weights.planet?'planet':value<weights.planet+weights.stranger?'stranger':'football';
 }
 export function stickerCount(random=Math.random){return 3+Math.floor(random()*4);}
-export async function loadStickers():Promise<StickerPools>{
-  const entries=await Promise.all((['football','planet','stranger'] as const).map(async category=>{
-    // Lossless WebP retains every RGBA sample and the original atlas UVs.
-    // Retry only the missing sheet, once, against the original PNG.
+type Frame=[string,number,number,number,number];
+function slice(atlas:THREE.Texture,category:StickerCategory,frame:Frame){
+  const [name,x,y,w,h]=frame;
+  const texture=atlas.clone(),{width,height}=atlas.image as HTMLImageElement;
+  texture.name=name;
+  texture.repeat.set(w/width,h/height);
+  texture.offset.set(x/width,1-(y+h)/height);
+  texture.userData.aspect=w/h;
+  texture.userData.category=category;
+  texture.needsUpdate=true;
+  return texture;
+}
+
+function prepare(atlas:THREE.Texture){
+  atlas.colorSpace=THREE.SRGBColorSpace;
+  atlas.generateMipmaps=false;
+  atlas.minFilter=THREE.LinearFilter;
+  return atlas;
+}
+
+// Six of the original supplied stickers packed into a small indexed PNG:
+// planet #1/#3, stranger #1/#2, Argentina trophy/shirt, centred in 64px cells.
+// Inlined to make the first double tap work even before a network round trip.
+export async function firstBurst():Promise<THREE.Texture[]>{
+  const atlas=prepare(await new THREE.TextureLoader().loadAsync(previewURL));
+  return (['planet','planet','stranger','stranger','football','football'] as const)
+    .map((category,i)=>slice(atlas,category,['first-'+i,i*64,0,64,64]));
+}
+
+// Start only after entering the scene. Each sheet becomes usable as soon as
+// it decodes, even if another sheet is slow or both of its formats fail.
+export async function loadStickers(pools:StickerPools){
+  await Promise.allSettled((['football','planet','stranger'] as const).map(async category=>{
     const stem=`/stickers/${category==='football'?'argentina':category}-atlas`;
     const loader=new THREE.TextureLoader();
-    const atlas=await loader.loadAsync(stem+'.webp').catch(()=>loader.loadAsync(stem+'.png'));
-    atlas.colorSpace=THREE.SRGBColorSpace;atlas.generateMipmaps=false;atlas.minFilter=THREE.LinearFilter;
+    const atlas=prepare(await loader.loadAsync(stem+'.webp').catch(()=>loader.loadAsync(stem+'.png')));
     const frames=category==='football'?stickerFrames:extraFrames[category];
-    const textures=frames.map(frame=>{
-      const [name,x,y,w,h]=frame as [string,number,number,number,number],texture=atlas.clone();texture.name=name;
-      texture.repeat.set(w/1536,h/1024);texture.offset.set(x/1536,1-(y+h)/1024);
-      texture.userData.aspect=w/h;texture.userData.category=category;texture.needsUpdate=true;return texture;
-    });
-    return [category,textures] as const;
+    pools[category]=frames.map(frame=>slice(atlas,category,frame as Frame));
   }));
-  return Object.fromEntries(entries) as StickerPools;
 }
