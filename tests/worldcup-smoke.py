@@ -48,7 +48,9 @@ assert len(set(seen))==24 and '1970 Telstar' in seen and '2026 Trionda' in seen
 assert [int(n[:4]) for n in seen]==sorted([int(n[:4]) for n in seen],reverse=True),seen
 checks.append('all 24 balls cycle newest to oldest');print('PASS all 24 historical ball entries selectable',flush=True)
 shot('revised-football');run('set','media','light');pause(100)
-click('#there');check('there is inert text',"document.querySelector('#there').tagName==='SPAN'&&wabi.planet.mode==='football'")
+click('#there');wait("document.querySelector('#aurora-dialog[open] #aurora-frame.ready')")
+click('#aurora-dialog');wait("!document.querySelector('#aurora-dialog').open")
+check('tapping the tree keeps football', "!document.querySelector('#aurora-frame')&&wabi.planet.mode==='football'")
 click('#everything');check('everything is inert text',"document.querySelector('#everything').tagName==='SPAN'&&!document.querySelector('.flyover')&&wabi.planet.mode==='football'")
 pause(3500)
 run('mouse','move','195','338');run('mouse','down');pause(650);run('mouse','up');pause(2100)

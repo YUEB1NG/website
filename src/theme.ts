@@ -9,7 +9,7 @@ export function syncTheme(){
   selected=manual??(systemTheme.matches?'night':'day');
   const page=selected==='day'?'#f4f6fa':'#000000';
   // The browser backing follows the top edge of the opening sheet, then the page.
-  const color=document.documentElement.dataset.opening==='true'?'#245fe3':page;
+  const color=document.documentElement.dataset.aurora==='true'?'#030712':document.documentElement.dataset.opening==='true'?'#245fe3':page;
   document.documentElement.dataset.theme=selected;
   document.documentElement.style.backgroundColor=color;
   document.body.style.backgroundColor=color;

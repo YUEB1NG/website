@@ -1,38 +1,47 @@
-<p align="center"><img src="docs/brand/cover-ascii-dither-20261029.png" width="100%" alt="YUEB1NG website concept cover" /></p>
+<h1 align="center">Hi There. I’m YUEB1NG.</h1>
 
-[Production verification](docs/development/release-20261213.md) · [Release checks and performance](docs/development/launch-20261213.md) · [Aliyun runtime](deploy/aliyun/README.md) · [Umami](deploy/umami/README.md)
+<p align="center">I gave Earth a ring made of album covers from my playlist. Press and hold the planet to see it.</p>
+<p align="center"><a href="https://yueb1ng.com/"><strong>Visit the site</strong></a>　·　<a href="#run-locally">Run locally</a>　·　<a href="README.md">简体中文</a></p>
 
-This edition reduces the diameter of all ten worlds and 24 match balls by 30%. The other nine worlds now share the miniature landscape style of Earth. Each ball has artwork based on its tournament edition. The separate ASCII archive keeps the point-cloud scene. Both use the original return timing. [Latest local checks](docs/development/review-20261213-miniature.md) · [First model review](docs/development/review-20261213-worlds.md) · [Previous release](docs/development/release-20261205.md)
+<a href="https://yueb1ng.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/orbit-night.png"><img src="docs/images/orbit-desktop.png" alt="Desktop view: album covers pass behind a miniature Earth and reappear on the other side." width="100%"></picture></a>
 
-[Local verification of the restored Wabi opening](docs/development/review-20261212-restored.md)
+<p align="center">
+  <a href="docs/images/home-mobile.png"><img src="docs/images/home-mobile.png" width="24%" alt="Start: tap or swipe up on the glass dome under a starry sky."></a>
+  <a href="docs/images/earth-mobile.png"><img src="docs/images/earth-mobile.png" width="24%" alt="Earth: mountains, trees and oceans under clouds and an aurora."></a>
+  <a href="docs/images/football-mobile.png"><img src="docs/images/football-mobile.png" width="24%" alt="Football: a World Cup match ball appears after tapping like."></a>
+  <a href="docs/images/aurora-mobile.png"><img src="docs/images/aurora-mobile.png" width="24%" alt="Christmas tree: gold particles spell Merry Christmas along the rim of the glass dome."></a>
+</p>
 
-<p align="center"><a href="README.md">简体中文</a> · <b>English</b></p>
+## Three lines worth tapping
 
-# website · YUEB1NG
+**Hi There.** Tap the greeting and the glass dome from the opening returns, this time beneath a Christmas tree lit by the aurora. Tap anywhere, press `Esc` or go back in your browser to pick up where you left off. The tree loads on demand, without music or playback controls.
 
-**Miniature worlds, music covers and match balls**
+**I’m YUEB1NG.** Reveal the blurred name. In a few seconds my avatar takes its place. Tap it to switch between daylight and a starry night. The site remembers your choice.
 
-A personal website built with TypeScript, Three.js and a Cloudflare Worker. Swipe up to find Earth, hold it to gather album covers into orbit, or tap `like` to explore match balls.
+**I like to Build everything.** Tap `like` and Earth breaks into 6,000 particles that settle into a football. Keep tapping to explore 24 World Cup match balls, from the 2026 Trionda back to the Tiento and T-model of 1930. Tap the blurred word to cycle through Learn, Build and Share.
 
-[Live website](https://yueb1ng.com/) · [Interaction notes](docs/INTERACTIONS.zh-CN.md) · [Backend and deployment](docs/DEPLOY.md) · [Contributing](CONTRIBUTING.md) · [Sources](SOURCES.md)
+<details>
+<summary>Gestures, keyboard shortcuts and full-size screenshots</summary>
 
-The cover is an AI concept illustration. The following image is an actual public-page screenshot. The illustration does not establish additional features or exact geometry.
+| To… | Try this |
+| --- | --- |
+| Enter the scene | Drag the glass dome up, tap the start prompt or press `Enter` / `↑` |
+| Visit the next world | Tap the planet to leave, then enter again. The sequence includes all eight planets, the Moon and the Sun |
+| Gather or release the ring | Hold the planet for 550 ms or press `O`. Tapping a cover releases stickers instead of playing a track |
+| Open the tree by keyboard | `Tab` to `Hi There.` and press `Enter` or Space |
 
-![Historical production desktop screenshot](docs/images/live-desktop.png)
+The homepage respects your system’s reduced-motion setting for rotation and transitions. [Interaction notes in Chinese](docs/INTERACTIONS.zh-CN.md)
 
-## Development process record
+The screenshots show a local build in Chromium using bundled artwork. The mobile viewport is an emulation, not a physical device test.
 
-Sanitized historical statistics cover tokens, conversation turns, tool calls, timing and limitations. These are snapshots, not actual billing records.
+Desktop: [Start](docs/images/home-desktop.png) · [Earth](docs/images/earth-desktop.png) · [Day orbit](docs/images/orbit-desktop.png) · [Night orbit](docs/images/orbit-night.png) · [Football](docs/images/football-desktop.png) · [Tree](docs/images/aurora-desktop.png)<br>
+Mobile: [Start](docs/images/home-mobile.png) · [Earth](docs/images/earth-mobile.png) · [Orbit](docs/images/orbit-mobile.png) · [Football](docs/images/football-mobile.png) · [Tree](docs/images/aurora-mobile.png)
 
-[![ASCII + Dither development statistics](docs/development/conversation-stats-20261029.png)](docs/development/README.md)
+</details>
 
-[完整统计与口径 / Full record](docs/development/README.md) · [JSON](docs/development/conversation-stats-20261029.json) · [记录模板 / Template](docs/development/TEMPLATE.md)
+## Run locally
 
-[2026-11-11 local review record](docs/development/review-20261111.md)
-
-## Quick start
-
-Use Node.js 24 or a newer supported version:
+The site uses TypeScript and Three.js. You’ll need Node.js 24 and a browser with WebGL support.
 
 ```sh
 git clone https://github.com/YUEB1NG/website.git
@@ -41,64 +50,30 @@ npm ci
 npm run dev
 ```
 
-Open the address printed in the terminal, normally `http://127.0.0.1:5173`. Initial loading prepares fonts and graphics. WebGL is required for the complete scene; reduced-motion settings simplify interactions.
+Open the URL printed in the terminal, usually `http://127.0.0.1:5173`. To check and preview a production build:
 
 ```sh
 npm run build
+node --test tests/*.test.mjs
 npm run preview
 ```
 
-The frontend is emitted to `dist/client/` and the backend Worker to `dist/server/`. Both preview and development servers run independently. On Windows, after building, `python -X utf8 run-local.py` starts a detached preview. Stop that project's process using `python -X utf8 run-local.py --stop`.
+## Inside the scene
 
-## Explore
-
-| Action | Result |
-| --- | --- |
-| Drag the transparent circle upward, click Start, or press Enter / ↑ | Enter the scene |
-| Click the celestial body | Return to the circle; re-enter to explore another body |
-| Hold for 550 ms or press O | Move the same music covers into or out of an elliptical orbit |
-| Click like | Cycle through 24 designs from 2026 to 1930 with six randomized particle transitions |
-| Click the name and Learn | Reveal text or cycle Learn / Build / Share |
-| Click the avatar | Switch and save a manual theme preference |
-| Click a floating cover or Celebrate | Release stickers |
-| Escape or the back button | Exit or return |
-
-Each visit shows 20–25 randomly selected music covers. Selection excludes visible, prepared and recently used artwork. Bodies, orbits, text and particles respect reduced-motion settings. Detailed behaviour and historical adjustments are preserved in the interaction notes.
+- **Orbit.** The [scene renderer](src/scene.ts) gathers and releases the album covers. The [cover picker](src/cover-picker.ts) avoids recently shown artwork when possible.
+- **Football.** [Ball artwork](src/matchballs.ts) separates the print from the seams. A [single point cloud](src/football-transition.ts) moves between surfaces, drawing from [six motions](src/particle-motions.ts) in shuffled order.
+- **Christmas tree.** The [scene switcher](src/aurora.ts) loads a [standalone tree](public/aurora-christmas-tree.html). The [main loop](src/main.ts) pauses while it’s open and resumes when you leave.
 
 <details>
-<summary>Actual mobile-viewport screenshot</summary>
+<summary>Hosting, verification and asset rights</summary>
 
-![Actual mobile-viewport screenshot](docs/images/live-mobile.png)
+The build writes the static frontend to `dist/client/` and the Worker to `dist/server/`. Static hosting works with bundled covers. Refreshing the playlist requires a backend.
 
-This is a Chromium mobile viewport, not physical iPhone Safari or Android acceptance.
+- [Aliyun](deploy/aliyun/README.md): the main site uses a Node.js adapter, local storage and a server timer set to midnight in Asia/Shanghai. [Umami setup](deploy/umami/README.md)
+- [Cloudflare](docs/DEPLOY.md): the alternative Worker + R2 setup needs a `BUCKET` binding, a server-side `PLAYLIST_UPDATER_TOKEN` secret and a separate scheduler. [Playlist refresh](docs/playlist-refresh.md)
+
+[Showcase notes](docs/development/review-20261213-showcase.md) · [Local tree checks](docs/development/review-20261213-aurora.md) · [Earlier production checks](docs/development/release-20261213.md) · [Development archive](docs/development/README.md)
+
+[Contributing](CONTRIBUTING.md) · [Credits](SOURCES.md) · [Asset notices](docs/ASSET-NOTICES.md). Fonts, artwork, maps and third-party code retain their own terms. This repository does not grant a blanket MIT license.
 
 </details>
-
-## Playlist backend
-
-| Endpoint | Purpose |
-| --- | --- |
-| `GET /api/playlist` | Read the on-disk or R2 snapshot, falling back to the bundled seed initially |
-| `GET /api/covers/{songId}` | Fetch/cache known songs from allowlisted image origins |
-| `POST /api/playlist/refresh` | Authenticate a server-side update and commit only a complete playlist |
-
-Aliyun runs the Node.js adapter with a persistent local directory and a midnight refresh in Asia/Shanghai. A same-origin endpoint forwards pageviews to a local Umami service.
-
-Cloudflare hosting requires a Cloudflare R2 `BUCKET` binding and a platform secret named `PLAYLIST_UPDATER_TOKEN`. Do not put its value in source, client code or URLs. Static hosting can show the frontend with local-cover fallbacks; complete playlist APIs require the Worker. [Deployment](docs/DEPLOY.md) · [Refresh behaviour](docs/playlist-refresh.md)
-
-Daily updates require an external scheduler calling the protected endpoint. Including the updater does not enable a schedule in a new deployment. Upstream endpoints may change; failures retain the last successful snapshot.
-
-## Development checks
-
-```sh
-npm run build
-node --test tests/playlist.test.mjs tests/football-handoff.test.mjs tests/cover-picker.test.mjs tests/entrance.test.mjs
-```
-
-On October 26, 2026, the production build and these 11 unit tests passed. Public-page entry, screenshots and layout checks passed at 1440 and 393 px without observed page-script errors. Dedicated reduced-motion, rapid-click and orbit checks are in tests. This repository presentation update did not change those implementations.
-
-## Sources and scope
-
-The project references Wabi, imdaryl, ped.ro, React Bits and Three.js. [SOURCES.md](SOURCES.md) and existing license notices are preserved. Planet textures, fonts, music artwork, photographs and third-party assets retain their respective rights; publishing this repository does not relicense them all as MIT. See [asset notices](docs/ASSET-NOTICES.md).
-
-The public site runs on its hosting platform independently of a local terminal or editing session. Physical devices, GPU performance and network conditions require separate verification.

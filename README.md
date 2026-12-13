@@ -1,38 +1,47 @@
-<p align="center"><img src="docs/brand/cover-ascii-dither-20261029.png" width="100%" alt="YUEB1NG 个人主页概念封面" /></p>
+<h1 align="center">Hi There. I’m YUEB1NG.</h1>
 
-[正式站验证](docs/development/release-20261213.md) · [2026-12-13 发布与性能验证](docs/development/launch-20261213.md) · [阿里云运行说明](deploy/aliyun/README.md) · [Umami](deploy/umami/README.md)
+<p align="center">我是悦饼。我把歌单封面做成了一圈星环，长按地球就能看到。</p>
+<p align="center"><a href="https://yueb1ng.com/"><strong>打开主页</strong></a>　·　<a href="#本地运行">本地运行</a>　·　<a href="README.en.md">English</a></p>
 
-10 个星体和 24 款足球直径均缩小了 30%。星体沿用地球的微缩景观风格，足球按各届比赛用球重绘。点云版单独保留为 ASCII。两版沿用加速前的回落节奏。[模型验收](docs/development/review-20261213-miniature.md) · [初版验收](docs/development/review-20261213-worlds.md) · [上一版发布记录](docs/development/release-20261205.md)
+<a href="https://yueb1ng.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/orbit-night.png"><img src="docs/images/orbit-desktop.png" alt="桌面视图：一张张歌单封面绕过微缩地球，在背面消失，又从另一侧出现。" width="100%"></picture></a>
 
-[原版 Wabi 入口维护与性能复测（本地）](docs/development/review-20261212-restored.md)
+<p align="center">
+  <a href="docs/images/home-mobile.png"><img src="docs/images/home-mobile.png" width="24%" alt="起点：星空下的玻璃半球，轻点或上滑进入。"></a>
+  <a href="docs/images/earth-mobile.png"><img src="docs/images/earth-mobile.png" width="24%" alt="地球：极光和云朵下有山峰、树木和海洋。"></a>
+  <a href="docs/images/football-mobile.png"><img src="docs/images/football-mobile.png" width="24%" alt="足球：点击 like 后出现的世界杯比赛用球。"></a>
+  <a href="docs/images/aurora-mobile.png"><img src="docs/images/aurora-mobile.png" width="24%" alt="圣诞树：金色粒子沿玻璃半球上缘拼出 Merry Christmas。"></a>
+</p>
 
-<p align="center"><b>简体中文</b> · <a href="README.en.md">English</a></p>
+## 这三行字里藏着什么？
 
-# website · YUEB1NG
+**Hi There.**　点这句问候，开场的玻璃半球会再出现一次。这次，半球上方是一棵极光圣诞树。轻点画面任意位置、按 `Esc` 或用浏览器后退，就能回到刚才的星球或足球。树只在打开时加载，没有音乐和播放按钮。
 
-**微缩星球 音乐封面和历届用球**
+**I’m YUEB1NG.**　点开模糊的名字，等几秒，它就会变成我的头像。点头像切换白天和星夜，下一次打开仍会沿用你的选择。
 
-个人主页使用 TypeScript、Three.js 和 Cloudflare Worker。划开蓝图进入地球，长按让音乐封面环绕星球，点击 `like` 查看历届用球。
+**I like to Build everything.**　点 `like`，地球会散成 6,000 颗粒子，重新拼成一颗足球。继续点，能从 2026 年的 Trionda 一路倒回 1930 年的 Tiento 和 T-model，共 24 款世界杯用球。点旁边的模糊词，还能看到 Learn、Build 和 Share 轮换。
 
-[在线体验](https://yueb1ng.com/) · [交互细节](docs/INTERACTIONS.zh-CN.md) · [后端与部署](docs/DEPLOY.md) · [贡献说明](CONTRIBUTING.md) · [素材来源](SOURCES.md)
+<details>
+<summary>更多手势、键盘操作和原图</summary>
 
-封面是 AI 概念插图；下面是实际公网页面截图。插图不代表额外功能、精确模型或截图。
+| 想做什么 | 怎么做 |
+| --- | --- |
+| 进入第一颗星球 | 上拖底部玻璃半球，点开始，或按 `Enter` / `↑` |
+| 换一颗星球 | 点星球退回起点，再进入。八大行星、月球和太阳共 10 个场景 |
+| 收拢或放开星环 | 长按星球 550 毫秒或按 `O`。点封面会弹出贴纸，不会播放歌曲 |
+| 键盘打开圣诞树 | 用 `Tab` 选中 `Hi There.`，按 `Enter` 或空格 |
 
-![历史公网桌面截图](docs/images/live-desktop.png)
+主页会跟随系统的“减少动态效果”设置，简化旋转和切换。[交互说明](docs/INTERACTIONS.zh-CN.md)
 
-## 开发过程公开记录
+截图来自本地构建的 Chromium 桌面与手机视口，使用随仓库附带的封面。手机视口不等于真机测试。
 
-本项目保留脱敏的开发统计：累计 token、对话轮数、工具调用、耗时及统计局限。数据为历史快照，不代表实际账单。
+桌面原图：[起点](docs/images/home-desktop.png) · [地球](docs/images/earth-desktop.png) · [日间星环](docs/images/orbit-desktop.png) · [夜间星环](docs/images/orbit-night.png) · [足球](docs/images/football-desktop.png) · [圣诞树](docs/images/aurora-desktop.png)<br>
+手机原图：[起点](docs/images/home-mobile.png) · [地球](docs/images/earth-mobile.png) · [星环](docs/images/orbit-mobile.png) · [足球](docs/images/football-mobile.png) · [圣诞树](docs/images/aurora-mobile.png)
 
-[![ASCII + Dither development statistics](docs/development/conversation-stats-20261029.png)](docs/development/README.md)
+</details>
 
-[完整统计与口径 / Full record](docs/development/README.md) · [JSON](docs/development/conversation-stats-20261029.json) · [记录模板 / Template](docs/development/TEMPLATE.md)
+## 本地运行
 
-[2026-11-11 本地待审核记录](docs/development/review-20261111.md)
-
-## 快速开始
-
-使用 Node.js 24 或更新的受支持版本，在项目目录运行：
+这是一个用 TypeScript 和 Three.js 搭的个人主页。准备 Node.js 24 和支持 WebGL 的浏览器。
 
 ```sh
 git clone https://github.com/YUEB1NG/website.git
@@ -41,64 +50,30 @@ npm ci
 npm run dev
 ```
 
-打开终端显示的地址，默认 `http://127.0.0.1:5173`。首次加载需要准备字体和图形资源；浏览器需要支持 WebGL，减少动态效果模式提供简化交互。
+打开终端打印的地址，通常是 `http://127.0.0.1:5173`。检查和预览生产构建：
 
 ```sh
 npm run build
+node --test tests/*.test.mjs
 npm run preview
 ```
 
-前端产物在 `dist/client/`，后端 Worker 在 `dist/server/`。生产预览与开发服务器均可独立运行。Windows 可在构建后运行 `python -X utf8 run-local.py` 启动独立预览，再用 `python -X utf8 run-local.py --stop` 停止同一项目进程。
+## 从哪里读代码
 
-## 怎么玩
-
-| 操作 | 结果 |
-| --- | --- |
-| 上拖透明圈、点击 Start，或按 Enter / ↑ | 进入场景 |
-| 点击星体 | 返回透明圈，再次进入时探索下一个星体 |
-| 长按 550 ms 或按 O | 将同一组封面移入或释放椭圆轨道 |
-| 点击 like | 从 2026 到 1930 倒序切换 24 款用球，六种粒子转场随机轮换 |
-| 点击姓名与 Learn | 揭示文字或切换 Learn / Build / Share |
-| 点击头像 | 切换并保存手动日夜主题 |
-| 点击漂浮封面或 Celebrate | 弹出贴纸 |
-| Escape 或返回按钮 | 退出或返回 |
-
-每次访问随机显示 20–25 个音乐封面，选择时排除同屏、待显示与近期使用的相同封面。球体、轨道、文字和粒子均遵循系统减少动态效果设置。更多行为与历史调整见 [交互记录](docs/INTERACTIONS.zh-CN.md)。
+- **星环**：[场景渲染](src/scene.ts) 控制封面聚散，[封面选择](src/cover-picker.ts) 尽量避开刚展示过的图。
+- **足球**：[球面绘制](src/matchballs.ts) 把接缝和印花分开处理。[粒子转场](src/football-transition.ts) 将同一批点从旧模型送到新球面，[六种轨迹](src/particle-motions.ts) 每轮打乱一次。
+- **圣诞树**：[入口](src/aurora.ts) 按需载入[独立场景](public/aurora-christmas-tree.html)。[主页](src/main.ts) 在树打开时暂停绘制，退出时恢复。
 
 <details>
-<summary>实际手机视口截图</summary>
+<summary>部署、验证记录与素材许可</summary>
 
-![公网手机视口截图](docs/images/live-mobile.png)
+`dist/client/` 是静态前端，`dist/server/` 是 Worker。单独托管前端可用内置封面；要更新歌单，需要服务端。
 
-这是 Chromium 手机视口检查，不等于 iPhone Safari 或 Android 真机验收。
+- [阿里云](deploy/aliyun/README.md)：主站采用 Node.js 适配层和本地存储，服务器定时器按北京时间零点刷新歌单。[Umami 配置](deploy/umami/README.md)
+- [Cloudflare](docs/DEPLOY.md)：可选 Worker + R2 方案。需另行配置 `BUCKET`、服务端密钥 `PLAYLIST_UPDATER_TOKEN` 和调度器。[歌单刷新机制](docs/playlist-refresh.md)
+
+[本次展示页记录](docs/development/review-20261213-showcase.md) · [极光树本地验收](docs/development/review-20261213-aurora.md) · [此前的正式站验证](docs/development/release-20261213.md) · [历史开发记录](docs/development/README.md)
+
+[贡献指南](CONTRIBUTING.md) · [来源与署名](SOURCES.md) · [素材许可](docs/ASSET-NOTICES.md)。字体、封面、地图和第三方代码各有许可，仓库公开不代表它们全部采用 MIT。
 
 </details>
-
-## 歌单与后端
-
-| 接口 | 用途 |
-| --- | --- |
-| `GET /api/playlist` | 读取服务器或 R2 中保存的完整快照，首次使用内置种子 |
-| `GET /api/covers/{songId}` | 从白名单来源读取并缓存已知歌曲的封面 |
-| `POST /api/playlist/refresh` | 验证服务端密钥后更新完整歌单，不接受不完整结果覆盖 |
-
-阿里云版通过 Node.js 访问本地持久化目录，服务器在上海时间每天零点更新歌单。统计由同源接口转发至本机 Umami。
-
-选择 Cloudflare 托管时需要配置 Cloudflare R2 的 `BUCKET` 绑定，以及平台密钥 `PLAYLIST_UPDATER_TOKEN`。密钥不进入源码、前端或 URL。静态服务可以展示前端及本地封面回退，完整歌单 API 需要 Worker。[部署说明](docs/DEPLOY.md) · [刷新行为](docs/playlist-refresh.md)
-
-每日刷新还需要独立调度器调用受保护接口；仓库包含刷新实现，不表示任意新部署已自动启用调度。上游接口与封面资源可能变化，失败时保留最后成功快照。
-
-## 开发检查
-
-```sh
-npm run build
-node --test tests/playlist.test.mjs tests/football-handoff.test.mjs tests/cover-picker.test.mjs tests/entrance.test.mjs
-```
-
-2026-10-26：构建及上述 11 项单元测试通过；公网 1440 px 与 393 px 视口进入场景、截图及布局检查通过，未观察到页面脚本错误。减少动态效果、连点、轨道和全部历史交互的专门检查见 tests；本次仓库整理没有改动这些实现。
-
-## 来源与边界
-
-项目参考 Wabi、imdaryl、ped.ro、React Bits 和 Three.js，保留 [SOURCES.md](SOURCES.md) 与已有许可。星球贴图、字体、音乐封面、照片与第三方素材各自保留权利，公开仓库不将它们统一改为 MIT。[素材与许可说明](docs/ASSET-NOTICES.md)
-
-公网网站由托管平台运行，不依赖本机终端或本次编辑会话持续开启。真实手机、GPU 性能与不同网络条件仍需分别验证。

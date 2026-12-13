@@ -1,4 +1,5 @@
 import { startCoverUpdates, setCoverOrbitMode, loadFloatingCovers } from './assets';
+import { bindAurora } from './aurora';
 import { entranceState } from './entrance';
 import { ObjectCaption } from './object-caption';
 import { Scene } from './scene';
@@ -100,7 +101,7 @@ function setActive(next:boolean){
   if(changed&&moveFocus)requestAnimationFrame(()=>{if(active===next)(next?orb:start).focus({preventScroll:true});});
   $('#celebrate').inert=!next;
   greeting.style.pointerEvents=next?'auto':'none';social.style.pointerEvents=next?'auto':'none';
-  status.textContent=next?'Hi There. Click like for World Cup balls or reveal the blurred words. Swipe down or press Escape to return.':'Tap, swipe up or press Enter to start.';
+  status.textContent=next?'Click Hi There for the aurora Christmas tree, click like for World Cup balls or reveal the blurred words. Swipe down or press Escape to return.':'Tap, swipe up or press Enter to start.';
   if(reduced){x=targetX;y=targetY;vx=vy=0;textY=next?textTarget():height;textV=0;}
 }
 function replay(){
@@ -194,6 +195,7 @@ app.addEventListener('dblclick',e=>{
 });
 let lastTouchEnd=0;
 document.addEventListener('touchend',e=>{
+  if(aurora.open||(e.target instanceof Element&&e.target.closest('#tree-toggle'))){lastTouchEnd=0;return;}
   const now=performance.now();if(e.touches.length===0&&now-lastTouchEnd<300)e.preventDefault();lastTouchEnd=now;
 },{passive:false});
 for(const event of ['gesturestart','gesturechange','gestureend'])document.addEventListener(event,e=>e.preventDefault(),{passive:false});
@@ -205,6 +207,7 @@ app.addEventListener('pointerup',endDrag);app.addEventListener('pointercancel',e
 app.addEventListener('lostpointercapture',()=>{if(dragging){dragging=false;pointer=null;setActive(active);}});
 app.addEventListener('wheel',e=>{if(blueprint.active)return;e.preventDefault();if(Math.abs(e.deltaY)>12)setActive(e.deltaY>0);},{passive:false});
 window.addEventListener('keydown',e=>{
+  if(aurora.open)return;
   if(e.key.toLowerCase()==='o'&&active&&!blueprint.active){e.preventDefault();toggleOrbit();return;}
   if(e.key==='Escape'){if(blueprint.active)blueprint.finish();else setActive(false);return;}
   if(blueprint.active||document.activeElement?.matches('button,a'))return;
@@ -218,6 +221,21 @@ window.addEventListener('resize',resize);
 // Safari's dynamic viewport may settle after the window resize event.
 new ResizeObserver(()=>{if(app.clientWidth!==width||app.clientHeight!==height)resize();}).observe(app);
 media.addEventListener('change',()=>{reduced=media.matches;if(reduced){blueprint.finish();setActive(active);}});
+
+// Keep the two renderers off the GPU while the tree is on screen.
+let sceneFrame=0;
+const aurora=bindAurora(()=>active&&!dragging&&!blueprint.active,open=>{
+  if(open){
+    clearHold();cancelTap();lastTapAt=0;
+    cancelAnimationFrame(sceneFrame);
+    document.documentElement.dataset.aurora='true';
+  }else{
+    delete document.documentElement.dataset.aurora;
+    last=performance.now();
+    sceneFrame=requestAnimationFrame(tick);
+  }
+  syncTheme();
+});
 
 function tick(now:number){
   const dt=clamp((now-last)/1000,0,.064);last=now;elapsed+=dt;
@@ -273,7 +291,7 @@ function tick(now:number){
   scene.render({x,y,radius,active:active&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day,planetMix,orbit,threeParticles:planets.available});
   planets.render(x,y,radius,planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames,dragging);
   if(lastObjectName!==planets.objectName)syncObject();
-  requestAnimationFrame(tick);
+  sceneFrame=requestAnimationFrame(tick);
 }
 // rAF is suspended by the browser in background tabs; reset timestamps on return.
 document.addEventListener('visibilitychange',()=>{last=performance.now();});
@@ -287,6 +305,6 @@ resize();
 blueprint.markReady();
 window.dispatchEvent(new Event('wabi:scene-ready'));
 if(reduced){app.dataset.state='rest';$('#blueprint').hidden=true;app.inert=false;}
-last=performance.now();requestAnimationFrame(tick);startCoverUpdates();
+last=performance.now();sceneFrame=requestAnimationFrame(tick);startCoverUpdates();
 // Read-only diagnostics used by the browser smoke check.
 Object.defineProperty(window,'wabi',{value:{get state(){return app.dataset.state},get orbit(){return orbit},get renderer(){return scene.renderer},get earth(){return planets.diagnostics},get planet(){return planets.diagnostics},get theme(){return document.documentElement.dataset.theme},get position(){return {x,y,radius:prismPose(height,y,worldRadius(width,height,textOffset)).radius}}},writable:false});

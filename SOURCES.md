@@ -1,5 +1,14 @@
 # Reference and port notes
 
+## Aurora Christmas tree, 13 December 2026
+
+The site owner's supplied standalone tree has been adapted for on-demand display.
+Its embedded graphics library and original notices are retained. The soundtrack
+and playback controls are excluded. See the [Three.js MIT license](public/licenses/three.txt).
+
+The tree's lower glass element reuses the site's prism and starfield equations
+from `src/prism.ts` and `src/scene.ts`. It refracts the current scene after bloom.
+
 ## Miniature landscapes and printed footballs, 13 December 2026
 
 The miniature landscapes use [Three.js](https://github.com/mrdoob/three.js) (MIT) with the existing Earth and planet maps. [Tinyplanet](https://github.com/lasseastrup/Tinyplanet), [Small World](https://github.com/paulrobello/small-world) and [soccerballs](https://github.com/johnprovazek/soccerballs) informed the technical study. The new surface details, lighting and models are built in this project. Nine 1024 × 512 WebP derivatives use the same map credits as their original JPEG counterparts. The larger JPEGs remain available for fallback. Earth retains its existing four layers.

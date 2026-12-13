@@ -65,7 +65,7 @@
       <button id="orb" tabindex="-1" class="orb-hit" aria-label="Drag the prism up to enter" data-blueprint="prism"></button>
       <img id="swipe" class="swipe" src="/drag.svg" alt="" aria-hidden="true" />
       <section id="greeting" class="greeting" aria-label="Introduction" inert>
-        <h1>Hi <span id="there">There.</span></h1>
+        <h1><button id="tree-toggle" class="quiet-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="aurora-dialog" aria-label="Hi There. Open the aurora Christmas tree">Hi <span id="there">There.</span></button></h1>
         <div class="name-line">
           <div class="english-name">I'm <button class="reveal-trigger" data-reveal="name" aria-expanded="false" aria-controls="name-content">YUE<span id="name-content" class="reveal-content" data-state="closed">B1NG</span></button></div>
           <div class="profile-name" lang="zh-CN" aria-hidden="true" inert><button id="theme-toggle" class="avatar-ring" type="button" aria-label="切换到星空夜间模式" aria-pressed="false" title="点击头像切换日夜"><img data-src="/avatar.jpg" decoding="async" fetchpriority="low" alt="悦饼头像" width="30" height="30" draggable="false" /></button><span id="profile-label">悦饼</span></div>
@@ -78,6 +78,10 @@
       <p id="object-caption" class="object-caption" aria-hidden="true"></p>
       <button id="celebrate" class="sr-only" aria-label="Celebrate with Argentina stickers" inert>Celebrate</button>
     </main>
+    <dialog id="aurora-dialog" aria-label="Aurora Christmas tree" aria-describedby="aurora-help">
+      <p id="aurora-help" class="sr-only">Tap anywhere, press Escape or go back to return.</p>
+      <p role="status"></p>
+    </dialog>
     <div id="blueprint" class="blueprint" aria-hidden="true"><div class="blue-sheet"><div class="blue-grid"></div><div id="drawing"></div></div><div class="wipe-edge"></div></div>
     <p id="loading-hint" class="loading-hint" role="status" hidden>Loading your universe</p>
     <section id="site-fallback" class="site-fallback" hidden aria-labelledby="fallback-title">

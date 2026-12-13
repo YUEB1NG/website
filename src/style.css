@@ -115,3 +115,15 @@ html[data-opening=true] .loading-hint{color:#fff;background:var(--blue);padding:
   .greeting h1,.name-line,.likes,.profile-name{height:26px;min-height:26px}
   .swipe{width:36px;height:36px;bottom:34px}
 }
+
+/* The original greeting is the only entrance. No overlay controls. */
+#tree-toggle{display:inline-flex;align-items:center;justify-content:center;gap:.25em;height:100%;touch-action:manipulation}
+#aurora-dialog{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;background:#030712;color:#f4f6fa;cursor:zoom-out;touch-action:manipulation}
+#aurora-dialog:not([open]){display:none}
+#aurora-dialog::backdrop{background:transparent}
+#aurora-dialog[open]{display:block;z-index:31;animation:aurora-in .24s var(--settle) both}
+#aurora-dialog [role=status]{position:absolute;top:50%;width:100%;margin:0;text-align:center;font-size:16px}
+#aurora-dialog[aria-busy] [role=status]{animation:aurora-in .25s .6s both}
+#aurora-frame{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;opacity:0;transition:opacity .24s var(--settle)}
+#aurora-frame.ready{opacity:1}
+@keyframes aurora-in{from{opacity:0}to{opacity:1}}
