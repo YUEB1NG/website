@@ -71,14 +71,14 @@ export function dotMaterial(transition=false){
   // Six cuts of the same rotating surface. Preserve negative space between
   // strands, even on a small phone: no two poses use the same projection.
   if(motionKind==0.) { // An unzipping check seam.
-    arc+=.41*v*(1.-gather); h-=.34*v;
+    arc+=.31*v*(1.-gather); h-=.27*v+.10*v*taper;
   } else if(motionKind==1.) { // Opposed crescents split apart.
     h=side*(.20+.76*taper)-.48*v*side+fringe;
     r+=burst*(.08+.29*scatter.y);
   } else if(motionKind==2.) { // Two loops weave through one another.
     h=1.03*v+.61*taper*side+fringe; arc=1.84*v+.19*lane+.13*scatter.y;
   } else if(motionKind==3.) { // A low, almost horizontal latitude scan.
-    h=.40*side-.21*v+.24*lane+.16*scatter.y+.17*taper;
+    h=.40*side-.18*v+.14*lane+.18*scatter.y+.56*(.55-taper);
     arc+=.24*lane;
   } else if(motionKind==4.) { // A reverse curve avoiding the moving focus.
     h=-h+.21*side; arc+=.14*v;

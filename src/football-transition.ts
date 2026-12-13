@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createDotSurface, dotMaterial } from './point-style.ts';
-import { createFlightState, handoffAngle, transitionMotionAt, transitionMotions, type TransitionMotion } from './particle-motions.ts';
+import { createFlightState, footballRate, handoffAngle, transitionMotionAt, transitionMotions, type TransitionMotion } from './particle-motions.ts';
 
 type Surface={positions:Float32Array;colors:Float32Array};
 const count=6000;
@@ -207,7 +207,7 @@ export class FootballTransition {
     this.motion=motion;this.target=target;this.sources=[...root.children];this.sourceVisibility=this.sources.map(o=>o.visible);
     this.source=source;
     this.sourceAngle=source.rotation.y;
-    this.sourceRate=source.userData.handoffSpin ?? .08;
+    this.sourceRate=source.userData.handoffSpin ?? footballRate;
     root.updateWorldMatrix(true,true);
     this.initialInverse.copy(source.matrix).invert();
     target.updateMatrix();
@@ -228,10 +228,15 @@ export class FootballTransition {
     target.visible=false;root.add(target,this.points);
   }
   tick(dt:number,radius:number,pixelRatio:number,reduced:boolean){
-    this.age=reduced?this.duration:Math.min(this.duration,this.age+dt);const t=this.age/this.duration;
+    // The last frame often straddles the landing (e.g. 64.5 frames at
+    // 30 Hz). Coast through the remainder instead of losing half a turn step.
+    const nextAge=reduced ? this.duration : this.age+dt;
+    this.age=Math.min(this.duration,nextAge);
+    const t=this.age/this.duration;
+    const remainder=nextAge-this.age;
     // Samples were baked in the source's initial pose. Subtract only that
     // pose so a tilted planet rotates about its actual local axis as it sheds.
-    this.turn = reduced ? 0 : handoffAngle(this.age,this.duration,this.sourceRate);
+    this.turn = reduced ? 0 : handoffAngle(this.age,this.duration,this.sourceRate)+remainder*footballRate;
     this.target.rotation.y = this.source.rotation.y = this.sourceAngle + this.turn;
     this.source.updateMatrix();
     this.localSpin.multiplyMatrices(this.source.matrix,this.initialInverse);

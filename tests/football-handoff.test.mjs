@@ -66,3 +66,19 @@ test('one angular clock drives both meshes and reusable point buffers for every 
   assert.equal(points.parent,null);
  }
 });
+
+test('the last partial frame coasts at native speed without a stop or phase slip',()=>{
+ for(const hz of [24,30,50,59.94,60,90,120]){
+  const {transition:t}=setup();
+  let angle=t.target.rotation.y;
+  for(let i=0;i<Math.ceil(hz*t.duration)+2;i++){
+   const done=t.tick(1/hz,45,1,false);
+   if(done){
+    assert.ok(Math.abs((t.target.rotation.y-angle)*hz-footballRate)<1e-7);
+    break;
+   }
+   angle=t.target.rotation.y;
+  }
+  assert.equal(t.diagnostics.progress,1);t.dispose();
+ }
+});
