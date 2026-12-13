@@ -6058,6 +6058,12 @@ function inkCue(progress, seed, scatter, phase) {
   return [wakeAt, catchAt - wakeAt, .13 + .66 * seed, 2 * Math.PI * phase];
 }
 
+// World time only: the mountains do not rewind on a tree-only replay.
+function horizonLight(t) {
+  const fade = Math.min(1,Math.max(0,(t-SCORE_START-.8)/3.2));
+  return fade*fade*(3-2*fade);
+}
+
 function startCompatibleTree(canvas) {
   'use strict';
   const ctx = canvas.getContext('2d');
@@ -6206,9 +6212,14 @@ function startCompatibleTree(canvas) {
       const foot = (far ? 520 : 223) - 36*Math.sin(.42*s+.8*phase) - 18*Math.cos(.87*s+.7*phase);
       const length = Math.min(foot - (far ? 320 : 0), 139 + 46*Math.sin(.35*s+.7*phase) + 25*Math.cos(1.18*bend));
       const lean = .15 + .30*Math.sin(.34*s+phase) + .26*Math.cos(.66*s-.5*phase);
+      // The near edge folds back on itself. Soften its caustic rather than
+      // stacking hundreds of samples into a single ruler-sharp stripe.
+      const slope=.66+.0768*Math.cos(.32*s-phase);
+      const speed=Math.abs(1+slope*(1.32*Math.cos(bend)+.4004*Math.cos(1.43*bend)));
+      const edge=.25+.75*smooth(0,.36,speed);
       const left = 720 + x*40;
       brush.fillStyle = far ? '#8269be' : (Math.cos(.5*s) < -.4 ? '#4aaccd' : '#31ddba');
-      brush.globalAlpha = .025;
+      brush.globalAlpha = .025 * edge;
       brush.beginPath();
       brush.moveTo(left-1, foot);
       brush.lineTo(left+1, foot);
@@ -6216,7 +6227,7 @@ function startCompatibleTree(canvas) {
       brush.fill();
       for (let j = 0; j < 19; j++) {
         const rise = random() ** 1.35;
-        brush.globalAlpha = (.17 + .75 * random()) * (1 - rise) ** 1.35;
+        brush.globalAlpha = edge * (.17 + .75 * random()) * (1 - rise) ** 1.35;
         brush.fillRect(left + rise*length*lean, foot-rise*length, .7+random(), 1.25+rise);
       }
     }
@@ -6237,7 +6248,22 @@ function startCompatibleTree(canvas) {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, w, h);
     ctx.save();
-    if (lit > 0) {
+    const dusk = horizonLight(t);
+    if (dusk > 0) {
+      if (sky.skyHeight!==h) {
+        sky.skyHeight=h;
+        sky.skyline = ctx.createLinearGradient(0,0,0,h*.54);
+        sky.skyline.addColorStop(0,'#061125');
+        sky.skyline.addColorStop(.55,'#09172b');
+        sky.skyline.addColorStop(.76,'#0b1728');
+        sky.skyline.addColorStop(1,'#000000');
+        sky.foothills = ctx.createLinearGradient(0,h*.35,0,h*.54);
+        sky.foothills.addColorStop(0,'#030713');
+        sky.foothills.addColorStop(1,'#000000');
+      }
+      ctx.globalAlpha = dusk;
+      ctx.fillStyle = sky.skyline;
+      ctx.fillRect(0,0,w,.54*h);
       const span = Math.max(w*1.16, h*1.84);
       const horizon = .29 + .035 * smooth(1.5, 2.1, h/w);
       ctx.globalAlpha = lit * .63;
@@ -6246,9 +6272,9 @@ function startCompatibleTree(canvas) {
       ctx.globalAlpha = lit * .92;
       ctx.drawImage(sky.veil, 0,0,1440,320, (w-span)/2 + .005*span*Math.sin(t*.20),
         h*(horizon-.32+.004*Math.sin(t*.13)), span, h*.36);
-      ctx.globalAlpha = lit;
+      ctx.globalAlpha = dusk;
       for (let ridge = 0; ridge < 2; ridge++) {
-        ctx.fillStyle = ridge ? '#000000' : '#02050c';
+        ctx.fillStyle = ridge ? sky.foothills : '#040a18';
         ctx.beginPath();
         ctx.moveTo(0, h);
         for (let i = 0; i <= 72; i++) {
@@ -8290,7 +8316,7 @@ function createSummit(scene) {
 // 山脊与夜空
 // The skyline is drawn as two cut-paper silhouettes. A few broken strokes
 // follow the lit side of a ridge; the entire foreground stays in shadow.
-function mountainLayer(scene, wave, peaks, z, front) {
+function mountainLayer(scene, dusk, peaks, z, front) {
   const crest=[], face=[], edges=[];
   for (let i=0;i<peaks.length-1;i++) {
     const [x0,y0]=peaks[i], [x1,y1]=peaks[i+1];
@@ -8319,27 +8345,30 @@ function mountainLayer(scene, wave, peaks, z, front) {
   }
   function material(ink) {
     return new THREE.ShaderMaterial({
-      uniforms:{uSkyClip:skyClip,uRadius:wave,uInk:{value:new THREE.Vector3(...ink)}},
+      uniforms:{uSkyClip:skyClip,uDusk:dusk,uInk:{value:new THREE.Vector3(...ink)}},
       transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,
       vertexShader:`
         uniform mat4 uSkyClip;
-        varying vec2 ground;
-        void main(){ground=position.xz;gl_Position=uSkyClip*vec4(position,1.);}
+        varying float height;
+        void main(){
+          gl_Position=uSkyClip*vec4(position,1.);
+          height=.5+.5*gl_Position.y/gl_Position.w;
+        }
       `,
       fragmentShader:`
-        uniform float uRadius;
+        uniform float uDusk;
         uniform vec3 uInk;
-        varying vec2 ground;
+        varying float height;
         void main(){
-          float lit=smoothstep(-1.6,2.6,uRadius-length(ground-vec2(0.,${STAR_POSITION[2]})));
-          gl_FragColor=vec4(uInk,lit);
+          float mist=smoothstep(.46,.65,height);
+          gl_FragColor=vec4(uInk*mist*uDusk,1.);
         }
       `
     });
   }
   const geometry = pointGeometry(face);
   geometry.setIndex(indices);
-  const body=new THREE.Mesh(geometry,material(front?[0,0,0]:[.002,.0031,.0078]));
+  const body=new THREE.Mesh(geometry,material(front?[.0020,.0031,.0078]:[.0040,.0070,.0145]));
   body.renderOrder=front?-5.5:-5.9;
   const outline = pointGeometry(edges);
   const pencil=new THREE.LineSegments(outline,material(front?[.012,.017,.027]:[.015,.024,.042]));
@@ -8351,14 +8380,37 @@ function mountainLayer(scene, wave, peaks, z, front) {
 
 function createStage(scene, prismSize) {
   const time={value:0}, footTime={value:0};
-  const wave={value:0};
-  // Clear to the same pure black as the home scene. Only the actual
-  // curtains, ridges and specks add light, never a full-frame wash.
+  // The two original ridgelines sit in indigo air. Fade it in only after
+  // the first turn is visible; the home hand-off and lower glass stay black.
+  // Project the sky once, not through the spinning or replaying tree.
+  const dusk={value:0};
+  const backdrop=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+    uniforms:{uDusk:dusk},depthTest:false,depthWrite:false,
+    vertexShader:`
+      varying float height;
+      void main(){
+        height=.46+.54*uv.y;
+        gl_Position=vec4(position.x,height*2.-1.,.999,1.);
+      }
+    `,
+    fragmentShader:`
+      uniform float uDusk;
+      varying float height;
+      void main(){
+        float v=(height-.52)*3.8;
+        vec3 blue=mix(vec3(.0025,.0041,.010),vec3(.0065,.013,.030),height);
+        blue+=vec3(.0048,.011,.016)*exp(-v*v);
+        gl_FragColor=vec4(blue*smoothstep(.46,.65,height)*.88*uDusk,1.);
+      }
+    `
+  }));
+  backdrop.frustumCulled=false;backdrop.renderOrder=-20;
+  scene.add(backdrop);
   const ridges=[
-    ...mountainLayer(scene,wave,[[-53,.0],[-31,1.1],[-25,.25],[-18,2.2],[-14,1.05],
+    ...mountainLayer(scene,dusk,[[-53,.0],[-31,1.1],[-25,.25],[-18,2.2],[-14,1.05],
       [-10.4,2.73],[-8.8,1.83],[-7.15,2.10],[-4.7,.91],[-1.6,.46],[1.1,1.08],
       [3.9,1.87],[5.25,2.27],[6.4,1.75],[9.8,2.54],[14.7,1.21],[22,1.9],[32,.66],[53,1.1]],-14.5,false),
-    ...mountainLayer(scene,wave,[[-53,-1.12],[-31,-.52],[-22,-.9],[-16,.13],[-11.0,.74],
+    ...mountainLayer(scene,dusk,[[-53,-1.12],[-31,-.52],[-22,-.9],[-16,.13],[-11.0,.74],
       [-7.2,.08],[-5.2,.21],[-3.3,-.40],[-.6,-.84],[3,-.21],[5.1,-.37],[8.7,.49],
       [12,1.0],[17,.21],[23,.62],[31,-.41],[53,-.66]],-9.4,true)
   ];
@@ -8460,10 +8512,11 @@ function createStage(scene, prismSize) {
   motes.renderOrder = -1;
   scene.add(motes);
   return { update(t, pixelRatio, treeTime) {
-    wave.value=skyWaveRadius(t);
+    dusk.value=horizonLight(t);
+    backdrop.visible=dusk.value>0;
     floor.visible=treeTime>7.1 && treeTime<STAR_IMPACT+1.8;
     footTime.value=treeTime;
-    for(const ridge of ridges) ridge.visible=t>=STAR_IMPACT;
+    for(const ridge of ridges) ridge.visible=dusk.value>0;
     time.value = t;
     ratio.value = pixelRatio;
   } };
