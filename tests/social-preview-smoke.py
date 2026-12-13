@@ -34,6 +34,10 @@ for label,agent in agents.items():
   assert response.status==200
   assert response.headers.get_content_type()=='text/html'
   html=response.read().decode('utf-8')
+ with get('/share') as response:
+  assert response.status==200 and response.url==base+'/share'
+  assert response.headers.get_content_type()=='text/html'
+  assert response.read().decode('utf-8')==html, 'Share entry differs from the homepage'
  h=Head();h.feed(html)
  assert h.title_text=='YUEB1NG'
  assert h.links['canonical']=='https://yueb1ng.com/'
@@ -44,19 +48,31 @@ for label,agent in agents.items():
  assert h.meta['og:image:width']==['1200','480']
  assert h.meta['og:image:height']==['630','480']
  assert h.meta['og:description']==h.meta['description']==h.meta['twitter:description']
- assert len(h.meta['og:image'])==2
+ assert h.meta['og:image']==[
+  'https://yueb1ng.com/social/yueb1ng-card-v3.png',
+  'https://yueb1ng.com/social/yueb1ng-square-v2.png',
+ ]
+ assert h.meta['og:image:secure_url']==h.meta['og:image']
+ assert h.meta['og:image:type']==['image/png','image/png']
+ assert len(h.meta['og:image:alt'])==2 and all(h.meta['og:image:alt'])
+ assert h.meta['twitter:image:alt']==h.meta['og:image:alt'][:1]
+ assert h.links['apple-touch-icon']=='/social/yueb1ng-square-v1.png'
  assert h.links['image_src']==h.meta['og:image'][1]
  assert h.meta['twitter:image']==h.meta['og:image'][:1]
  images=[]
  for url,size in zip(h.meta['og:image'],[(1200,630),(480,480)]):
   assert url.startswith('https://yueb1ng.com/social/')
-  with get(urlsplit(url).path) as r:
+  path=urlsplit(url).path
+  assert path not in html.split('</head>',1)[1], 'Unexpected share image in page body'
+  with get(path) as r:
+   assert r.url==base+path
    assert r.status==200 and r.headers.get_content_type()=='image/png'
    data=r.read()
   assert data[:8]==b'\x89PNG\r\n\x1a\n'
   assert struct.unpack('>II',data[16:24])==size
   assert 1000<len(data)<5*1024*1024
-  with get(urlsplit(url).path,'HEAD') as r:
+  with get(path,'HEAD') as r:
+   assert r.url==base+path
    assert r.status==200 and r.headers.get_content_type()=='image/png'
   images.append({'url':url,'width':size[0],'height':size[1],'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()})
  with get('/robots.txt') as r:
@@ -64,7 +80,7 @@ for label,agent in agents.items():
   robots=r.read().decode()
   assert 'Allow: /' in robots and 'Disallow: /' not in robots
  results.append({'crawler':label,'rawHtml':True,'images':images})
- print('PASS',label,'raw metadata, GET/HEAD images, PNG dimensions, robots')
+ print('PASS',label,'/ and /share raw metadata, GET/HEAD images, PNG dimensions, robots')
 root=Path(__file__).resolve().parents[1]
 (root/'artifacts').mkdir(exist_ok=True)
 out=root/'artifacts'/('social-preview-'+urlsplit(base).netloc.replace(':','-')+'.json')

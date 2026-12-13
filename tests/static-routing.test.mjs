@@ -32,8 +32,14 @@ test('malformed paths are rejected and recovery links do not echo the URL',async
  const response=await assets.fetch(request('/%3Cscript%3Ealert(1)%3C/script%3E'));
  assert.equal(response.status,404);assert.doesNotMatch(await response.text(),/alert\(1\)/);
 });
-test('share image and sitemap use explicit content types with HEAD support',async()=>{
- for(const [path,type] of [['/social/yueb1ng-card-v2.png','image/png'],['/sitemap.xml','application/xml']]){
+test('current and legacy share images and sitemap use explicit content types with HEAD support',async()=>{
+ for(const [path,type] of [
+  ['/social/yueb1ng-card-v3.png','image/png'],
+  ['/social/yueb1ng-square-v2.png','image/png'],
+  ['/social/yueb1ng-card-v2.png','image/png'],
+  ['/social/yueb1ng-square-v1.png','image/png'],
+  ['/sitemap.xml','application/xml'],
+ ]){
   const response=await assets.fetch(request(path,'*/*','HEAD'));
   assert.equal(response.status,200);assert.ok(response.headers.get('content-type').startsWith(type));assert.equal(await response.text(),'');
  }
