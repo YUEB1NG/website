@@ -5900,6 +5900,13 @@ const treeProjection = /* glsl */ `
     vec2 p = (clip.xy/clip.w + vec2(0.,1.)) * .5 * uTreeFrame.xy;
     return length(p) - uTreeFrame.w;
   }
+  // Extremely short landscapes have almost no room between the skirt and
+  // the C. Feather just the few overlapping grains and their little halos.
+  float skirtWeight(vec4 clip) {
+    if (clip.y >= 0. || uTreeFrame.x <= uTreeFrame.y || uTreeFrame.y >= 650.) return 1.;
+    float margin = 1. - smoothstep(390.,650.,uTreeFrame.y);
+    return mix(1.,smoothstep(5.,14.,inkGap(clip)),margin);
+  }
 `;
 const treePigment = /* glsl */ `
   uniform bool uPaint;
@@ -6486,6 +6493,7 @@ function lampJewels(uniforms) {
         strength = lit*style.y*(.86+.19*glimmer+.52*exp(-8.*abs(age-.08))+crest);
         kind = style.z;
         gl_Position = treeClip(modelViewMatrix*vec4(position,1.));
+        strength *= skirtWeight(gl_Position);
         gl_PointSize = max(1.,style.x*uProjection);
       }`,
     fragmentShader: `
@@ -6593,7 +6601,7 @@ function hangingOrnaments(pine, uniforms) {
         col=mix(vec3(.51,.047,.118),vec3(.82,.18,.20),seed*seed);
         if(pigment.x>.5) col=pigment.x>1.5 ? vec3(.92,.48,.39) : vec3(.73,.50,.25);
         float pulse=pow(.5+.5*sin(1.1*uTime+seed*28.),9.);
-        glow=smoothstep(0.,.16,age)*traits.w*(.66+.25*seed+.38*pulse);
+        glow=smoothstep(0.,.16,age)*traits.w*(.66+.25*seed+.38*pulse)*skirtWeight(gl_Position);
       }`,
     fragmentShader:`
       varying vec3 col; varying float glow;
@@ -6867,8 +6875,7 @@ const stardustVertex = /* glsl */ `
     float viewDepth=projectionMatrix[3][3]<.5 ? clamp(15./max(2.,-view.z),.78,1.30) : 1.;
     gl_PointSize=max(1.,px*uPixelRatio*viewScale*viewDepth*(.78+.22*grow+.21*crest));
     gl_Position=treeClip(view);
-    // The very lowest boughs approach the lettering in phone landscape.
-    if (gl_Position.y < 0.) vAlpha *= mix(.17, 1., smoothstep(-1.,5.,inkGap(gl_Position)));
+    if (gl_Position.y < 0.) vAlpha *= mix(.17, 1., smoothstep(-1.,5.,inkGap(gl_Position))) * skirtWeight(gl_Position);
   }
 `;
 const stardustFragment = /* glsl */ `
@@ -6963,6 +6970,7 @@ function makeDew(lights,uniforms) {
         vec3 p=position;
         gl_PointSize=max(1.,aStyle.x*uPixelRatio*(1.+.36*crest)*clamp(sqrt(uScreenHeight/(780.*uPixelRatio)),0.79,1.36));
         gl_Position=treeClip(modelViewMatrix*vec4(p,1.));
+        vIntensity*=skirtWeight(gl_Position);
       }`,
     fragmentShader: /* glsl */ `
       varying float vIntensity,vRay;
