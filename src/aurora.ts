@@ -10,7 +10,7 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
   const isOpen=()=>dialog.hasAttribute('open');
   let frame:HTMLIFrameElement|undefined;
   let timer:number|undefined;
-  let leaving=false;
+  let leaving=false,pointerEntry=false;
   let modality:'pointer'|'keyboard'|undefined;
 
   function finish(){
@@ -55,13 +55,14 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
     timer=window.setTimeout(close,1800);
   }
 
-  function open(){
+  function open(event?:MouseEvent){
     if(leaving)finish();
     if(isOpen()||!canOpen())return;
     if(history.state?.aurora!==historyKey){
       try{history.pushState({...history.state,aurora:historyKey},'');}
       catch{/* Embedded browsers may disallow history changes. */}
     }
+    pointerEntry=!!event?.detail;
     modality=undefined;
     trigger.setAttribute('aria-expanded','true');
     status.textContent='';
@@ -110,7 +111,10 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
         frame.classList.add('ready');
         frame.contentDocument?.addEventListener('pointerdown',()=>{modality='pointer';},true);
         frame.contentDocument?.addEventListener('keydown',()=>{modality='keyboard';},true);
-        frame.contentDocument?.getElementById('aurora-dome')?.focus({preventScroll:true});
+        // A new frame defaults to keyboard modality even after a pointer tap.
+        const dome=frame.contentDocument?.getElementById('aurora-dome');
+        dome?.classList.toggle('from-pointer',pointerEntry);
+        dome?.focus({preventScroll:true});
         break;
       case 'aurora:error':failed();break;
       case 'aurora:close':close();break;
