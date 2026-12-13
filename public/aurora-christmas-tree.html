@@ -5177,6 +5177,13 @@ function treeArcLayout(w, h, aspect = 5.92) {
 
 // Only the tree moves. Keep the prism, lettering and sky in screen space.
 const TREE_DROP = 29;
+function treeDrop(inkTop, projectedFoot, h) {
+  // Short viewports cannot drop the full 29 pixels without burying the
+  // trunk in the capital C. Ease back to the normal anchor on taller screens.
+  const allowed = Math.max(0, inkTop - projectedFoot - Math.min(8, h*.024));
+  const t = Math.max(0, Math.min(1, (h-570)/140));
+  return TREE_DROP - Math.max(0,TREE_DROP-allowed)*(1-t*t*(3-2*t));
+}
 // Linear-light stops, sampled either along the tree or around each bough.
 // Keep the natural brightness of each grain, with darker fir and berries.
 const FIR_PALETTE = 1;
@@ -6262,7 +6269,7 @@ function startCompatibleTree(canvas) {
     return {veil, letters, motes, halo, aspect};
   }
 
-  function drawSky(ctx, sky, t, w, h, scale, top) {
+  function drawSky(ctx, sky, t, w, h, scale, top, drop) {
     const lit = smooth(STAR_IMPACT, STAR_IMPACT + 1.6, t);
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, w, h);
@@ -6318,7 +6325,7 @@ function startCompatibleTree(canvas) {
       for (const {angle, drift} of sky.halo) {
         const depth = Math.sin(angle), r = radius * (.96 + .09 * drift) / (1 - .27 * depth);
         const x = top.x + r * Math.cos(angle);
-        const y = top.y - TREE_DROP + r * (.31 * depth - .14 + .055 * Math.cos(angle));
+        const y = top.y - drop + r * (.31 * depth - .14 + .055 * Math.cos(angle));
         ctx.globalAlpha = Math.sin(Math.PI * age) ** .5 * (.16 + .66 * drift);
         ctx.fillRect(x, y, 1 + 2 * drift, 1 + drift);
       }
@@ -6481,6 +6488,7 @@ function startCompatibleTree(canvas) {
     const scale = Math.min(arc.treeBase * .85, w * 1.14);
     const centerX = w * .5;
     const baseY = arc.treeBase;
+    const drop = treeDrop(arc.top, baseY, h);
     const yaw = .32;
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     function project(x, y, z) {
@@ -6488,13 +6496,13 @@ function startCompatibleTree(canvas) {
       const lens = 1 / (1 - depth * 0.31);
       return {
         x: centerX + (x * cos - z * sin) * scale * lens,
-        y: TREE_DROP + baseY - (y - depth * 0.09) * scale * lens,
+        y: drop + baseY - (y - depth * 0.09) * scale * lens,
         depth
       };
     }
     const top = project(0, 1, 0), base = project(0, 0, 0);
     actions.bounds(base.x, top.y, base.y, arc.top, treeTime >= FLIGHT_END);
-    drawSky(ctx, sky, t, w, h, scale, top);
+    drawSky(ctx, sky, t, w, h, scale, top, drop);
     drawFootlight(treeTime, base, scale, arc.radius);
     drawTree(ctx, tree, treeTime, project, scale, arc.top + 32 * (1-smooth(FIRST_GRAIN-.30,FIRST_GRAIN+.55,t)));
     drawFlight(treeTime, project, scale, w, h, arc.radius);
@@ -7440,7 +7448,7 @@ const crestShader = /* glsl */ `
 const stardustVertex = /* glsl */ `
   ${treeProjection}
   ${treePigment}
-  uniform float uTime, uPixelRatio, uScreenHeight;
+  uniform float uTime, uPixelRatio, uScreenHeight, uCoverage;
   attribute vec4 aRoute, aStar, aWisp;
   attribute vec3 aFlow;
   attribute float aTraveler;
@@ -7516,6 +7524,8 @@ const stardustVertex = /* glsl */ `
     }
     vColor *= 1. + fract(dye);
     float viewScale=clamp(sqrt(uScreenHeight/(780.*uPixelRatio)),.87,1.29);
+    viewScale *= sqrt(uCoverage);
+    vAlpha *= uCoverage;
     vec4 view=modelViewMatrix*vec4(p,1.);
     float viewDepth=projectionMatrix[3][3]<.5 ? clamp(15./max(2.,-view.z),.78,1.30) : 1.;
     gl_PointSize=max(1.,px*uPixelRatio*viewScale*viewDepth*(.78+.22*grow+.21*crest));
@@ -7607,7 +7617,7 @@ function makeDew(lights,uniforms) {
     vertexShader: /* glsl */ `
       ${treeProjection}
       ${treePigment}
-      uniform float uTime,uPixelRatio,uScreenHeight;
+      uniform float uTime,uPixelRatio,uScreenHeight,uCoverage;
       attribute vec3 aStyle,aColor;
       attribute vec2 aTiming;
       varying float vIntensity,vRay;
@@ -7630,9 +7640,9 @@ function makeDew(lights,uniforms) {
         vColor *= 1. + fract(dye);
         vIntensity+=crest*aStyle.y*(.9+.8*aTiming.y);
         vec3 p=position;
-        gl_PointSize=max(1.,aStyle.x*uPixelRatio*(1.+.36*crest)*clamp(sqrt(uScreenHeight/(780.*uPixelRatio)),0.79,1.36));
+        gl_PointSize=max(1.,aStyle.x*uPixelRatio*sqrt(uCoverage)*(1.+.36*crest)*clamp(sqrt(uScreenHeight/(780.*uPixelRatio)),0.79,1.36));
         gl_Position=treeClip(modelViewMatrix*vec4(p,1.));
-        vIntensity*=skirtWeight(gl_Position);
+        vIntensity*=sqrt(uCoverage)*skirtWeight(gl_Position);
       }`,
     fragmentShader: /* glsl */ `
       varying float vIntensity,vRay;
@@ -7653,10 +7663,11 @@ function makeDew(lights,uniforms) {
 
 function createPine(scene) {
   const random=seededRandom(0x17e8ccaa);
-  const {stars,lights,twigTips}=scatterCrown(random,window.innerWidth<700);
+  const compact=window.innerWidth<700;
+  const {stars,lights,twigTips}=scatterCrown(random,compact);
   const uniforms={
     uTime:{value:0},uPixelRatio:{value:1},uScreenHeight:{value:800},
-    uTreeFrame:treeFrame,uDyeRows:{value:dyeRows},
+    uTreeFrame:treeFrame,uDyeRows:{value:dyeRows}, uCoverage:{value:1},
     uTones:{value:TREE_PALETTES.slice(1).flat().map(rgb=>new THREE.Vector3(...rgb))}
   };
   const tree=makeStardust(stars,uniforms);
@@ -7664,6 +7675,13 @@ function createPine(scene) {
   trackBufferHeight(tree, uniforms.uScreenHeight);
   scene.add(tree,dew);
   return {
+    frame(projectedHeight) {
+      // On short displays a fixed area of branch receives more light because
+      // the same grains overlap. Share the correction equally between area
+      // and radiance, and keep the brighter points visible at arm's length.
+      const projection = projectedHeight / (compact ? 370 : 425);
+      uniforms.uCoverage.value = Math.min(1,Math.max(.29, projection));
+    },
     nearestTwig(x,y,z) {
       let closest=twigTips[0],distance=Infinity;
       for(const tip of twigTips) {
@@ -7792,7 +7810,7 @@ function createTrunk(scene) {
         float fade=smoothstep(birth,birth+.105,uTime);
         vAlpha=fade*mix(.16+.46*seed*seed+.30*ember,.61+.23*aSpread.w,cooling);
         vAlpha*=1.-.46*cooling*smoothstep(.78+.12*seed,1.,height);
-        vAlpha*=smoothstep(1.,8.,inkGap(gl_Position));
+        vAlpha*=smoothstep(7.,12.,inkGap(gl_Position));
         vStretch=mix(.90,1.12+.24*aSpread.w,cooling);
         gl_PointSize=clamp(scale*aSpread.z*(1.+.23*cooling+.55*ember),
           (1.10+.38*ember)*uDpr,3.3*uDpr);
@@ -8845,6 +8863,7 @@ let aspect = 1;
 let finalHeight = 10;
 let finalX = 0;
 let finalY = 0;
+let drop = TREE_DROP;
 let lost = false, stopBackup;
 let animationFrame;
 const settledTime = 19 - SCORE_START;
@@ -8858,7 +8877,7 @@ function resize() {
   pixelHeight = height;
   const arc = lettering.resize(width,height);
   inkHeight = height - arc.top;
-  treeFrame.value.set(width,height,2*TREE_DROP/height,inkHeight);
+
   const portraitSpace = Math.min(height * .81, (arc.top - Math.min(14, height * .024)) / .95);
   finalHeight = Math.max(9.65 * height / Math.max(1, portraitSpace), 6.84 / aspect);
   finalX = 0;
@@ -8871,6 +8890,18 @@ function resize() {
   frameCamera(finalHeight, finalX, finalY, .03, .07, 20);
   camera.updateMatrixWorld();
   skyClip.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  // Preserve the settled sky projection; just allow the star more headroom
+  // on very short phone landscapes. This is fixed for the entire performance.
+  const room = 1-ease(390,580,height);
+  if (room>0) {
+    finalHeight /= 1-.05*room;
+    frameCamera(finalHeight, finalX, finalY, .03, .07, 20);
+    camera.updateMatrixWorld();
+  }
+  boundsFoot.set(0,GROUND,0).project(camera);
+  drop = treeDrop(arc.top, (1-boundsFoot.y)*.5*height, height);
+  treeFrame.value.set(width,height,2*drop/height,inkHeight);
+  pine.frame(7.73*height/finalHeight);
   spindrift?.resize(width, height, finalHeight, finalX, finalY);
   renderer.setSize(width, height, false);
   composer.setSize(width, height);
@@ -8918,8 +8949,8 @@ function renderFrame(seconds, now = treeClock.now()) {
   boundsTip.fromArray(STAR_POSITION).project(camera);
   boundsFoot.set(0,GROUND,0).project(camera);
   const {x:w, y:h} = treeFrame.value;
-  actions.bounds((1+boundsFoot.x)*.5*w, (1-boundsTip.y)*.5*h+TREE_DROP,
-    (1-boundsFoot.y)*.5*h+TREE_DROP, h-inkHeight, treeTime >= FLIGHT_END);
+  actions.bounds((1+boundsFoot.x)*.5*w, (1-boundsTip.y)*.5*h+drop,
+    (1-boundsFoot.y)*.5*h+drop, h-inkHeight, treeTime >= FLIGHT_END);
 }
 
 function tick(stamp) {
