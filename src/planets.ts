@@ -15,6 +15,9 @@ export {planetNames};
 const footballPlayOrder=editions.map((_,i)=>i);
 type Mode='planet'|'football';
 type Burst={sprite:THREE.Sprite;origin:THREE.Vector3;offset:THREE.Vector3;size:THREE.Vector3;age:number;life:number;spin:number;lift:number};
+// Keep the original tap target, gesture spring, portrait orbit and glass prism.
+// Scale only the shared 3D parent (worlds, match balls and their morph) and halo.
+const modelScale=.9;
 const smooth=(x:number)=>x*x*(3-2*x);
 
 export class Planets {
@@ -91,6 +94,8 @@ export class Planets {
     this.light.position.set(-4.3,2.36,2.85);
     const rim=new THREE.DirectionalLight(0x72b7ff,3.1);rim.position.set(2.3,.52,-3.73);
     const bounce=new THREE.DirectionalLight(0xff9544,2.16);bounce.position.set(-4,-.38,-2.1);
+    this.group.scale.setScalar(modelScale);
+    this.glow.scale.setScalar(modelScale);
     this.scene.add(this.group,this.glow,this.ambient,this.light,rim,bounce);
     this.glow.visible=false;
     const context=this.canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
@@ -482,7 +487,7 @@ export class Planets {
     const surface=still?(this.keepsake??this.focus?.root):undefined;
     const reuse=!!surface&&surface===this.staticSurface&&this.daylight===Number(day);
     this.staticSurface=surface;
-    const completed=this.footballTransition?.tick(dt,radius,this.renderer!.getPixelRatio(),reduced);
+    const completed=this.footballTransition?.tick(dt,radius*modelScale,this.renderer!.getPixelRatio(),reduced);
     if(!reduced&&mix>0){
       if(this.mode==='planet'&&!this.footballTransition)this.worldTimes[this.index]+=dt;
       this.clock+=dt;this.rotation+=dt*.033;this.orbitAngle+=dt*.11;
@@ -496,7 +501,7 @@ export class Planets {
     if(!reuse&&mix>0&&this.mode==='planet'&&!this.footballTransition)this.focus?.update(this.worldTimes[this.index],this.daylight,orbitMix);
     const ball=this.mode==='football'?1:this.footballTransition?.landingMix??0;
     const glow=this.glow.material.uniforms;
-    this.glow.position.set(this.group.position.x,this.group.position.y,-.06);
+    this.glow.position.set(this.group.position.x,this.group.position.y,-.06*modelScale);
     this.glow.visible=mix>0;
     glow.opacity.value=this.footballTransition?.shellPresence??1;
     glow.ball.value=ball;

@@ -35,7 +35,9 @@ try{
   await open();
   assert.equal(await page.evaluate(()=>wabi.planet.activeModel),'Earth');
   const checkSize=async()=>{
-    const r=await page.evaluate(()=>[wabi.position.radius,document.querySelector('#orb').getBoundingClientRect().width]);
+    const r=await page.evaluate(()=>[wabi.position.radius,document.querySelector('#orb').getBoundingClientRect().width,wabi.planet.surfaceScale]);
+    assert.equal(r[2],.9);
+    assert.ok(Math.abs(r[0]*r[2]-77.3955)<.4,JSON.stringify(r));
     assert.ok(Math.abs(r[0]-85.995)<.4&&Math.abs(r[1]-171.99)<.9,JSON.stringify(r));
   };
   await page.waitForFunction(()=>Math.abs(wabi.position.radius-85.995)<.3);

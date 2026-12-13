@@ -1,10 +1,30 @@
 import * as THREE from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {cloudBanks as makeCloudBanks} from './cloud-banks';
 
 const V=THREE.Vector3,rad=Math.PI/180;
 const toSky=(longitude:number,latitude:number)=>{
   const a=longitude*rad,b=latitude*rad;
   return new V(Math.cos(a)*Math.cos(b),Math.sin(b),-Math.sin(a)*Math.cos(b));
 };
+
+// A single continuous fabric envelope, not intersecting white balls.
+// Baking the gores once avoids another material or a per-frame texture.
+function fabric(){
+  const g=new THREE.LatheGeometry([
+    [.265,-1],[.385,-.81],[.664,-.57],[.867,-.32],[.976,-.105],
+    [1,.13],[.936,.396],[.782,.638],[.565,.827],[.325,.951],[0,1]
+  ].map(([x,y])=>new THREE.Vector2(x,y)),32);
+  const p=g.getAttribute('position'),uv=g.getAttribute('uv'),trim=[];
+  for(let i=0;i<p.count;i++){
+    const angle=uv.getX(i)*Math.PI*8;
+    const volume=.985+.015*Math.cos(angle*2);
+    p.setXYZ(i,p.getX(i)*volume,p.getY(i),p.getZ(i)*volume);
+    trim.push(Math.max(0,Math.cos(angle))*Math.min(1,(1-p.getY(i))*5));
+  }
+  g.setAttribute('ivory',new THREE.Float32BufferAttribute(trim,1));
+  return g;
+}
 
 // All relief is drawn in the local tangent plane of its latitude. Bake
 // separate pieces into one indexed mesh per moving layer.
@@ -21,11 +41,13 @@ export class Sculpture {
       .scale(new V(scale,scale,scale)).setPosition(y.multiplyScalar(radius));
     return this;
   }
-  add(kind:'puff'|'rock'|'tower'|'pine'|'cup'|'drum'|'block'|'tip'|'ridge'|'gem'|'wheel'|'bell',
+  add(kind:'pod'|'envelope'|'puff'|'rock'|'tower'|'pine'|'cup'|'drum'|'block'|'tip'|'ridge'|'gem'|'wheel'|'bell',
     color:number,x:number,y:number,z:number,w:number,h:number,d:number,tilt=0,spin=0){
     let g=this.pieces.get(kind);
     if(!g){
       switch(kind){
+        case 'pod':g=new RoundedBoxGeometry(1,1,1,1,.19);break;
+        case 'envelope':g=fabric();break;
         case 'puff':g=new THREE.SphereGeometry(1,12,8);break;
         case 'rock':g=new THREE.DodecahedronGeometry(1,0);break;
         case 'tower':g=new THREE.CylinderGeometry(.62,1,1,7);break;
@@ -41,6 +63,7 @@ export class Sculpture {
       }
       this.pieces.set(kind,g);
     }
+    const trim=g.getAttribute('ivory');
     const at=this.positions.length/3,p=g.getAttribute('position'),n=g.getAttribute('normal');
     const transform=new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0,spin,tilt))
       .scale(new V(w,h,d)).setPosition(x,y,z).premultiply(this.base);
@@ -51,7 +74,10 @@ export class Sculpture {
       this.positions.push(v.x,v.y,v.z);
       v.fromBufferAttribute(n,i).applyNormalMatrix(normals);
       this.normals.push(v.x,v.y,v.z);
-      this.colours.push(...rgb);
+      if(trim){
+        const tint=trim.getX(i);
+        this.colours.push(...rgb.map((c,k)=>THREE.MathUtils.lerp(c,[1,.951,.855][k],tint)));
+      }else this.colours.push(...rgb);
     }
     if(g.index){for(const i of g.index.array)this.indices.push(at+i);}
     else for(let i=0;i<p.count;i++)this.indices.push(at+i);
@@ -79,13 +105,13 @@ export class Sculpture {
           color+=dye*vec3(.27,.47,.66)*smoothstep(.34,.82,N.x-.78*N.z);
           color*=mix(vec3(.33,.44,.60),vec3(1.15,1.06,1.),direct);
           color+=vec3(.95,.57,.31)*pow(max(0.,-N.x),7.)*.2;
-          if(layer==1.){
-            vec3 dawn=mix(vec3(.81,.48,.636),vec3(1.,.777,.726),smoothstep(-.78,.64,key+.29*N.y));
-            color=mix(vec3(.36,.32,.53),dawn,.22+.78*direct);
-            color+=pow(max(0.,key),5.)*vec3(.21,.16,.13);
-            color=mix(color,color*.93+vec3(.19,.22,.24),day*.6);
+          if(layer==2.){
+            // Honey key, blue bounce and one soft reflection on the bevel.
+            vec3 fill=vec3(.42,.54,.76)*(.84+.19*N.y);
+            color=dye*(fill+vec3(.81,.675,.453)*smoothstep(-.23,.95,key));
+            color+=vec3(.30,.32,.37)*pow(max(0.,dot(N,normalize(L+vec3(0.,0.,1.)))),15.);
+            color+=vec3(.12,.165,.19)*pow(1.-abs(N.z),3.);
           }
-          if(layer==2.)color=dye*(.54+.56*max(key,.0)+.22*N.y)+.1*dye;
           if(layer==3.){
             float soft=smoothstep(-.66,.83,key+.2*N.y);
             vec3 cloud=mix(dye*vec3(.61,.48,.72),dye,soft);
@@ -164,16 +190,9 @@ const cloudBanks=[
 ];
 
 function cirrus(){
-  const b=new Sculpture();
-  for(const [i,[lon,lat,k]] of cloudBanks.entries()){
-    b.location(lon,lat,1.082+.056*(i%3)/2,-.09+(i%4)*.09);
-    // Individual lobes overlap in depth, at different heights.
-    for(const [x,y,z,w,h] of [[-.08,0,.015,.054,.034],[-.034,.016,-.013,.06,.049],
-      [.017,.009,.003,.049,.041],[.072,-.003,.01,.044,.025],[0,-.003,.024,.081,.023]]){
-      b.add('puff',0xffd9ce,x*k,y*k,z*k,w*k,h*k,h*k*1.05);
-    }
-  }
-  return b.mesh(1);
+  return makeCloudBanks(cloudBanks.map(([longitude,latitude,k],i)=>({
+    longitude,latitude,radius:1.051+.048*(i%3)/2,width:.345*k,lean:-.08+(i%4)*.054
+  })));
 }
 
 function shadows(){
@@ -229,15 +248,26 @@ export function polarLights(phase=0){
   return mesh;
 }
 
+// Preserve the 0.28-unit span. At phone size a single framed solar cell
+// per wing and a contrasting joint read better than hairline panel seams.
+export function orbitalProbe(s:Sculpture,tall:boolean){
+  const height=tall?.06:.046;
+  s.add('block',0x334361,0,0,0,.146,.018,.018);
+  s.add('pod',0xffb152,0,0,0,tall?.078:.066,.064,.063);
+  s.add('wheel',0xfef3d9,0,0,.032,.021,.021,.012);
+  s.add('wheel',0x234369,0,0,.04,.013,.013,.008);
+  for(const sign of [-1,1]){
+    s.add('block',0xe7ede5,.095*sign,0,0,.096,height,.012);
+    s.add('block',0x3571bf,.095*sign,0,0,.083,height-.011,.015);
+  }
+  s.add('drum',0x364666,0,.035,0,.021,.012,.021);
+  s.add('bell',0xfdf0d5,0,tall?.058:.047,0,.031,tall?.036:.019,.031);
+  if(tall)s.add('puff',0xffda56,0,.083,0,.01,.01,.01);
+}
+
 function satellite(){
   const s=new Sculpture();
-  s.add('block',0xefaa59,0,0,0,.061,.056,.05);
-  s.add('drum',0xadc4ee,0,.035,0,.021,.022,.021);
-  for(const dir of [-1,1]){
-    s.add('block',0xfae6ce,.084*dir,0,0,.113,.042,.007);
-    for(let i=0;i<3;i++)s.add('block',0x215199,(.052+.034*i)*dir,0,0,.030,.036,.013);
-  }
-  s.add('puff',0xffda56,-.034,0,.021,.006,.006,.006);
+  orbitalProbe(s,false);
   const satellite=s.mesh(2);
   satellite.scale.setScalar(.74);
   satellite.rotation.set(.61,.16,.04);

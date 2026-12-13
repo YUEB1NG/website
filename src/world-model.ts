@@ -66,6 +66,7 @@ export function makeWorld(id:number,assets:PlanetTextures,globeGeometry:THREE.Sp
   if(!globeGeometry.hasAttribute('basin'))globeGeometry.setAttribute('basin',new THREE.BufferAttribute(new Float32Array(globeGeometry.getAttribute('position').count),1));
   const landform=[0,3,8].includes(id)?basinTerrain(id):globeGeometry;
   const ground=new THREE.Mesh(landform,skin(id,assets));
+  ground.userData.handoffSpin=spin[id];
   const terrain=id===2?earthDetails():worldScenes(id);
   const disk=id===5||id===6?ribbon(id):null;
   const corona=id===9?sunLoops():null;

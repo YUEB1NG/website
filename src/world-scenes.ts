@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {Sculpture,shadeRelief,polarLights,type Footprint} from './tiny-world';
+import {cloudBanks,type Bank} from './cloud-banks';
+import {Sculpture,orbitalProbe,shadeRelief,polarLights,type Footprint} from './tiny-world';
 
 // Objects are modelled in the tangent frame of their landing site. Each
 // layer shares a single mesh and one draw call, even across the far side.
@@ -114,11 +115,9 @@ function sailboat(b:Sculpture){
 
 function balloon(b:Sculpture,i:number){
   const main=[ruby,0x0da7a3,0x307ccc,0xf5a23f][i%4];
-  b.add('block',0x905337,0,0,0,.33,.275,.33);
+  b.add('pod',0x8e4c2c,0,0,0,.33,.275,.33);
   for(const a of wrap)b.add('drum',0xede0cb,a*.14,.323,0,.024,.42,.023,.16*a);
-  b.add('bell',main,0,.797,0,.485,.635,.47);
-  b.add('puff',main,0,1.267,0,.61,.68,.615);
-  for(let k=0;k<4;k++)b.add('puff',ivory,0,1.26,0,.173,.702,.632,0,k*Math.PI/4);
+  b.add('envelope',main,0,1.22,0,.61,.735,.61,0,.43*i);
   b.add('drum',lit,0,.5,0,.217,.117,.217);
 }
 
@@ -197,6 +196,7 @@ function relief(id:number,b:Sculpture,sites:Footprint[],rand:()=>number){
 
 function atmosphere(id:number,rand:()=>number){
   const b=new Sculpture(),sites:Footprint[]=[];
+  const banks:Bank[]=[];
   const chalk=[0xffce96,0xffdb8f,0,0xffb496,0xffe2c4,0xffd99e,0xb7faff,0xb9d9ff,0xd7d8fe,0xffd759][id];
   const active=id!==0&&id!==8;
   const spots=[[-161,37],[-144,-21],[-126,6],[-80,-35],[-66,46],[-41,8],[-14,-28],[-3,14],
@@ -220,12 +220,11 @@ function atmosphere(id:number,rand:()=>number){
       }
       b.add('puff',0xffe988,.04,.14,.018,.023,.032,.02);
     }else{
-      b.location(lo,la,1.095+.04*rand(),rand()*.24-.12,k);
+      const radius=1.058+.045*rand(),lean=rand()*.24-.12;
       const stretch=id===4||id===7?1.25:1;
-      for(const [x1,h,r] of [[-.103,0,.04],[-.055,.019,.056],[.006,.036,.068],[.064,.016,.052],[.113,.002,.029]]){
-        b.add('puff',chalk,x1*stretch,h,.024*rand(),r*1.25,r*.74,r*.85,-.03);
-      }
-      b.add('puff',chalk,.016,.0,.013,.15*stretch,.023,.036,.032);
+      // Retain the original deterministic spacing of the next bank.
+      const width=(.345+.028*(rand()+rand()+rand()+rand()+rand()-2.5))*stretch*k;
+      banks.push({longitude:lo,latitude:la,radius,width,lean});
       sites.push([lo,la,.066*k,.265*k]);
     }
   }
@@ -233,8 +232,10 @@ function atmosphere(id:number,rand:()=>number){
     b.location(lo,la,1.083,.26,.139);
     balloon(b,i);
   }
-  const layer=new THREE.Group(),puffs=b.mesh(id===9?4:active?3:2);
+  const layer=new THREE.Group();
+  const puffs=banks.length?cloudBanks(banks,[1,3,4,5].includes(id)):b.mesh(id===9?4:2);
   layer.add(puffs);
+  if(id===1)layer.add(b.mesh(2));
   if(sites.length)layer.add(shadeRelief(sites));
   return {layer,puffs};
 }
@@ -265,7 +266,7 @@ function orbiter(id:number){
     for(let i=0;i<12;i++){
       const a=i*2.4,v=.7*Math.sin(4*i);
       const d=Math.sqrt(1-v*v);
-      b.add('rock',i%2?0xe9c1a0:0x997968,Math.cos(a)*d*r,v*r,Math.sin(a)*d*r,r*.125,r*.12,r*.09);
+      b.add('rock',i%2?0xe9c1a0:0x997968,Math.cos(a)*d*r*.89,v*r*.89,Math.sin(a)*d*r*.89,r*.149,r*.146,r*.142);
     }
   }else if(id===9){
     for(let i=0;i<32;i++){
@@ -273,13 +274,7 @@ function orbiter(id:number){
       b.add('puff',i%3?0xffb84e:0xfff69d,Math.cos(a)*k,Math.sin(a)*k,.08,r,r*1.24,r,a);
     }
   }else{
-    b.add('block',0xffb356,0,0,0,.08,.063,.081);
-    b.add('tower',ivory,0,.052,0,.038,.077,.03);
-    for(const a of wrap){
-      b.add('block',0xf9edce,.091*a,0,0,.102,.056,.012);
-      for(let j=0;j<2;j++)b.add('block',blue,(.067+.051*j)*a,0,.002,.044,.05,.022);
-    }
-    b.add('puff',lit,0,.091,0,.012,.012,.012);
+    orbitalProbe(b,true);
   }
   const body=b.mesh(id===9?4:2);
   body.position.x=id===9?0:id===5?1.405:1.267;
