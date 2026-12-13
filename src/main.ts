@@ -43,6 +43,9 @@ function resetName(){nameUnlocked=false;$('.english-name').style.opacity='1';$('
 let width=innerWidth,height=innerHeight,x=width/2,y=height,targetX=x,targetY=y,vx=0,vy=0,textY=height,textV=0,active=false,dragging=false,reduced=media.matches;
 let last=performance.now(),elapsed=0,wordStarted=0,downX=0,downY=0,fromX=0,fromY=0,moved=false,tiltX=0,tiltY=0,smoothTiltX=0,smoothTiltY=0,pointer:number|null=null;
 let flipIndex=0,pressedOrb=false;
+// This excursion never advances the planet index or discards a football.
+let toTree=false,fromTree=false;
+const homeVisible=()=>active&&!toTree;
 let tapTimer:ReturnType<typeof setTimeout>|undefined,lastTapAt=0,lastTapX=0,lastTapY=0,lastDoubleBurst=-Infinity;
 function cancelTap(){if(tapTimer!==undefined)clearTimeout(tapTimer);tapTimer=undefined;}
 function doubleSceneTap(x:number,y:number){
@@ -71,6 +74,8 @@ setWord(words[0]);
 function resetReveals(){document.querySelectorAll<HTMLButtonElement>('[data-reveal]').forEach(button=>{button.setAttribute('aria-expanded','false');button.querySelector<HTMLElement>('.reveal-content')!.dataset.state='closed';});}
 function setActive(next:boolean){
   cancelTap();
+  if(toTree)return;
+  if(!next)fromTree=false;
   const changed=active!==next;
   const incoming=hasEntered?(planetIndex+1)%planetNames.length:2;
   // An early second visit can beat a cold download. Hold the transparent
@@ -118,15 +123,27 @@ function resize(){
   y=height-fraction*(height-planetY(height));
   x=x/oldWidth*width;textY=textY/oldHeight*height;
   measureText();
-  targetY=active?planetY(height):height;targetX=width/2;
-  if(reduced){x=targetX;y=targetY;textY=active?textTarget():height;vx=vy=textV=0;}
+  targetY=homeVisible()?planetY(height):height;targetX=width/2;
+  if(reduced){x=targetX;y=targetY;textY=homeVisible()?textTarget():height;vx=vy=textV=0;}
   scene.resize(width,height);planets.resize(width,height);updateDOM();
   if(blueprint.active)blueprint.measure();
 }
-function updateDOM(){
+function scenePose(){
   const pose=prismPose(height,y,worldRadius(width,height,textOffset));
+  if(toTree||fromTree){
+    // Match treeArcLayout on compact phones and landscape, including mid-turn.
+    const dome=Math.min(200,width*.465,height*.265);
+    pose.radius+=(dome-Math.min(200,height*.415))*(1-pose.progress);
+  }
+  return pose;
+}
+function updateDOM(){
+  const pose=scenePose();
   const {progress,radius}=pose,opacity=clamp(progress/.3,0,1);
-  const entrance=entranceState(active,entryAge,progress,reduced);
+  if(fromTree&&progress>.995)fromTree=false;
+  // On either leg reveal the greeting from the same spring, not a new intro.
+  const entrance=entranceState(homeVisible()&&(!fromTree||reduced),entryAge,progress,reduced);
+  if(toTree||fromTree)entrance.prompt=0;
   start.style.opacity=String(entrance.prompt);start.style.visibility=entrance.prompt<=.001?'hidden':'visible';start.style.filter=`blur(${(1-entrance.prompt)*3}px)`;start.style.translate=`0 ${-(1-entrance.prompt)*5}px`;start.style.pointerEvents=active||entrance.prompt<.8?'none':'auto';
   Object.assign(orb.style,{left:`${x}px`,top:`${y}px`,width:`${radius*2}px`,height:`${radius*2}px`});
   greeting.style.top=`${textY}px`;greeting.style.opacity=String(opacity);
@@ -146,7 +163,7 @@ function updateDOM(){
   if(caption.textContent!==label.text)caption.textContent=label.text;
   if(likeButton.getAttribute('aria-busy')!==String(objectUI.busy))likeButton.setAttribute('aria-busy',String(objectUI.busy));
   caption.style.left=`${x}px`;caption.style.top=`${y+radius+17}px`;caption.style.opacity=String(active?opacity*(1-pull)*label.opacity:0);
-  swipe.style.opacity=String(clamp((y+radius-(height-200/2.75-30))/30,0,1)*.8);
+  swipe.style.opacity=String(toTree||fromTree?0:clamp((y+radius-(height-200/2.75-30))/30,0,1)*.8);
   return pose;
 }
 start.addEventListener('click',()=>{if(!blueprint.active)setActive(true);});
@@ -202,7 +219,7 @@ for(const event of ['gesturestart','gesturechange','gestureend'])document.addEve
 document.addEventListener('touchstart',e=>{if(e.touches.length>1){e.preventDefault();clearHold();cancelTap();}},{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
 window.addEventListener('pagehide',()=>{clearHold();cancelTap();pointer=null;dragging=false;});
-window.addEventListener('pageshow',()=>{pointer=null;dragging=false;x=targetX=width/2;y=targetY=active?planetY(height):height;vx=vy=0;});
+window.addEventListener('pageshow',()=>{pointer=null;dragging=false;x=targetX=width/2;y=targetY=homeVisible()?planetY(height):height;vx=vy=0;});
 app.addEventListener('pointerup',endDrag);app.addEventListener('pointercancel',endDrag);
 app.addEventListener('lostpointercapture',()=>{if(dragging){dragging=false;pointer=null;setActive(active);}});
 app.addEventListener('wheel',e=>{if(blueprint.active)return;e.preventDefault();if(Math.abs(e.deltaY)>12)setActive(e.deltaY>0);},{passive:false});
@@ -220,27 +237,25 @@ textObserver.observe(greeting);textObserver.observe(social);
 window.addEventListener('resize',resize);
 // Safari's dynamic viewport may settle after the window resize event.
 new ResizeObserver(()=>{if(app.clientWidth!==width||app.clientHeight!==height)resize();}).observe(app);
-media.addEventListener('change',()=>{reduced=media.matches;if(reduced){blueprint.finish();setActive(active);}});
+media.addEventListener('change',()=>{reduced=media.matches;if(reduced){blueprint.finish();if(!toTree)setActive(active);}});
 
 // Keep the two renderers off the GPU while the tree is on screen.
 let sceneFrame=0;
 const aurora=bindAurora(()=>active&&!dragging&&!blueprint.active,open=>{
-  if(open){
-    clearHold();cancelTap();lastTapAt=0;
-    cancelAnimationFrame(sceneFrame);
-    document.documentElement.dataset.aurora='true';
-  }else{
-    delete document.documentElement.dataset.aurora;
-    last=performance.now();
-    sceneFrame=requestAnimationFrame(tick);
-  }
+  clearHold();cancelTap();lastTapAt=0;
+  toTree=open;fromTree=!open;
+  targetX=width/2;targetY=open?height:planetY(height);
+  if(open)document.documentElement.dataset.aurora='true';
+  else delete document.documentElement.dataset.aurora;
+  if(reduced){x=targetX;y=targetY;textY=open?height:textTarget();vx=vy=textV=0;}
+  if(!sceneFrame){last=performance.now();sceneFrame=requestAnimationFrame(tick);}
   syncTheme();
 });
 
 function tick(now:number){
   const dt=clamp((now-last)/1000,0,.064);last=now;elapsed+=dt;
-  if(active)entryAge+=dt;
-  const socialTarget=active&&(reduced||entryAge>.85)&&social.dataset.regionReady==='true'?1:0;
+  if(homeVisible())entryAge+=dt;
+  const socialTarget=homeVisible()&&(reduced||entryAge>.85)&&social.dataset.regionReady==='true'?1:0;
   socialAge=socialTarget?socialAge+dt:0;
   const settle=1-Math.exp(-dt*1.8);
   socialAlpha=reduced?socialTarget:socialAlpha+(socialTarget-socialAlpha)*settle;
@@ -253,13 +268,15 @@ function tick(now:number){
       // A held orb follows the finger more closely. Keep the original release spring.
       const stiffness=dragging?1200:550,damping=dragging?90:140,mass=dragging?3:9;
       vx+=((targetX-x)*stiffness-vx*damping)/mass*step;vy+=((targetY-y)*stiffness-vy*damping)/mass*step;x+=vx*step;y+=vy*step;
-      const ty=dragging?clamp(targetY,textTarget(),height):active?textTarget():height;
+      const ty=dragging?clamp(targetY,textTarget(),height):homeVisible()?textTarget():height;
       textV+=((ty-textY)*900-textV*120)/4*step;textY+=textV*step;
     }
   }
+  const docked=toTree&&(reduced||Math.abs(height-y)<Math.max(.5,height*.004));
+  if(docked){x=width/2;y=textY=height;vx=vy=textV=0;}
   const follow=1-Math.pow(.92,dt*60);
   smoothTiltX+=(tiltX-smoothTiltX)*follow;smoothTiltY+=(tiltY-smoothTiltY)*follow;
-  if(active&&!blueprint.active&&nameUnlocked){
+  if(homeVisible()&&!blueprint.active&&nameUnlocked){
     const namePhase=nameCycle.read(now,reduced),profile=namePhase.step%2===1;
     const wasProfile=nameLine.classList.contains('profile');
     const transferToProfile=profile&&!wasProfile&&$('.english-name button').matches(':focus-visible');
@@ -273,7 +290,7 @@ function tick(now:number){
     if(transferToProfile)$('#theme-toggle').focus({preventScroll:true});
     if(transferToEnglish)$('[data-reveal=name]').focus({preventScroll:true});
   }
-  if(active&&!blueprint.active&&wordUnlocked){
+  if(homeVisible()&&!blueprint.active&&wordUnlocked){
     const phase=revealCycle(now-wordStarted,reduced),index=phase.step%words.length;
     if(index!==flipIndex){flipIndex=index;setWord(words[index]);}
     flipWord.style.opacity=String(phase.opacity);
@@ -288,10 +305,11 @@ function tick(now:number){
     planets.select(incoming);
     if(queuedEntry&&planets.canSelect(incoming))setActive(true);
   }
-  scene.render({x,y,radius,active:active&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day,planetMix,orbit,threeParticles:planets.available});
+  scene.render({x,y,radius,active:homeVisible()&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day,planetMix,orbit:orbit&&homeVisible(),threeParticles:planets.available});
   planets.render(x,y,radius,planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames,dragging);
   if(lastObjectName!==planets.objectName)syncObject();
-  sceneFrame=requestAnimationFrame(tick);
+  if(docked){sceneFrame=0;aurora.mount();}
+  else sceneFrame=requestAnimationFrame(tick);
 }
 // rAF is suspended by the browser in background tabs; reset timestamps on return.
 document.addEventListener('visibilitychange',()=>{last=performance.now();});
@@ -307,4 +325,4 @@ window.dispatchEvent(new Event('wabi:scene-ready'));
 if(reduced){app.dataset.state='rest';$('#blueprint').hidden=true;app.inert=false;}
 last=performance.now();sceneFrame=requestAnimationFrame(tick);startCoverUpdates();
 // Read-only diagnostics used by the browser smoke check.
-Object.defineProperty(window,'wabi',{value:{get state(){return app.dataset.state},get orbit(){return orbit},get renderer(){return scene.renderer},get earth(){return planets.diagnostics},get planet(){return planets.diagnostics},get theme(){return document.documentElement.dataset.theme},get position(){return {x,y,radius:prismPose(height,y,worldRadius(width,height,textOffset)).radius}}},writable:false});
+Object.defineProperty(window,'wabi',{value:{get state(){return app.dataset.state},get orbit(){return orbit},get renderer(){return scene.renderer},get earth(){return planets.diagnostics},get planet(){return planets.diagnostics},get theme(){return document.documentElement.dataset.theme},get position(){return {x,y,radius:scenePose().radius}}},writable:false});

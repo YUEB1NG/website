@@ -1,60 +1,82 @@
-/** The tree is a separate HTML/GL scene. Only instantiate it on demand. */
-export function bindAurora(canOpen:()=>boolean, pause:(open:boolean)=>void){
+/** The glass dome is the hand-off point between the two WebGL scenes. */
+export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
   const trigger=document.querySelector<HTMLButtonElement>('#tree-toggle')!;
   const dialog=document.querySelector<HTMLDialogElement>('#aurora-dialog')!;
   const status=dialog.querySelector<HTMLElement>('[role=status]')!;
   const treeURL='/aurora-christmas-tree.html';
   const historyKey=performance.timeOrigin;
-  // Keep even older WebViews on the same page so a single tap can always return.
   const native=typeof dialog.showModal==='function' && typeof dialog.close==='function';
   const background=native?null:document.getElementById('wabi');
   const isOpen=()=>dialog.hasAttribute('open');
   let frame:HTMLIFrameElement|undefined;
   let timer:number|undefined;
+  let leaving=false;
+  let modality:'pointer'|'keyboard'|undefined;
 
-  function close(){
-    if(!isOpen())return;
+  function finish(){
     clearTimeout(timer);
     frame?.remove();
     frame=undefined;
+    // A key-initiated showModal() can otherwise leave :focus-visible stuck
+    // after the visitor taps inside the child document and is returned here.
+    if(modality)trigger.dataset.returnedBy=modality;
     if(native)dialog.close();
-    else {
+    else{
       dialog.removeAttribute('open');
-      if(background)background.style.visibility='';
+      if(background)background.inert=false;
     }
+    leaving=false;
     trigger.setAttribute('aria-expanded','false');
     trigger.focus({preventScroll:true});
-    pause(false);
-    // Only undo the same-document entry we created, never leave the site.
+  }
+
+  function close(){
+    if(!isOpen()||leaving)return;
+    leaving=true;
+    clearTimeout(timer);
+    // Keep our outgoing image only until the underlying prism starts rising.
+    travel(false);
+    if(frame?.classList.contains('ready')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      frame.classList.remove('ready');
+      timer=window.setTimeout(finish,200);
+    }else finish();
     if(history.state?.aurora===historyKey)history.back();
   }
 
   function failed(){
     clearTimeout(timer);
-    status.textContent='Unable to open the tree. Tap to return.';
+    status.textContent='Unable to open the tree. Returning…';
     dialog.removeAttribute('aria-busy');
     frame?.remove();
     frame=undefined;
-    timer=window.setTimeout(close,2400);
+    timer=window.setTimeout(close,1800);
   }
 
   function open(){
+    if(leaving)finish();
     if(isOpen()||!canOpen())return;
     if(history.state?.aurora!==historyKey){
       try{history.pushState({...history.state,aurora:historyKey},'');}
       catch{/* Embedded browsers may disallow history changes. */}
     }
-    pause(true);
+    modality=undefined;
     trigger.setAttribute('aria-expanded','true');
-    dialog.setAttribute('aria-busy','true');
-    status.textContent='Loading the tree…';
+    status.textContent='';
     if(native)dialog.showModal();
     else{
-      if(background)background.style.visibility='hidden';
+      if(background)background.inert=true;
       dialog.setAttribute('open','');
       dialog.tabIndex=-1;
       dialog.focus({preventScroll:true});
     }
+    travel(true);
+  }
+
+  // Called from the existing spring's last frame, not an estimated timeout.
+  function mount(){
+    if(!isOpen()||leaving||frame)return;
+    dialog.setAttribute('aria-busy','true');
+    status.textContent='Loading the tree…';
     frame=document.createElement('iframe');
     frame.id='aurora-frame';
     frame.title='Aurora Christmas tree';
@@ -65,27 +87,31 @@ export function bindAurora(canOpen:()=>boolean, pause:(open:boolean)=>void){
   }
 
   trigger.addEventListener('click',open);
-  dialog.addEventListener('click',close);
-  dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+  trigger.addEventListener('blur',()=>{delete trigger.dataset.returnedBy;});
+  trigger.addEventListener('keydown',()=>{delete trigger.dataset.returnedBy;});
+  // Only the child's curved dome handles short taps / keyboard activation.
+  // The browser's Back command still traverses our same-document entry.
+  dialog.addEventListener('cancel',event=>event.preventDefault());
   window.addEventListener('popstate',()=>{
     if(history.state?.aurora===historyKey)open();
     else close();
   });
   window.addEventListener('message',event=>{
-    if(!frame||event.source!==frame.contentWindow||event.origin!==location.origin)return;
+    if(leaving||!frame||event.source!==frame.contentWindow||event.origin!==location.origin)return;
     switch(event.data?.type){
       case 'aurora:ready':
         clearTimeout(timer);
         dialog.removeAttribute('aria-busy');
         status.textContent='';
+        frame.removeAttribute('tabindex');
         frame.classList.add('ready');
+        frame.contentDocument?.addEventListener('pointerdown',()=>{modality='pointer';},true);
+        frame.contentDocument?.addEventListener('keydown',()=>{modality='keyboard';},true);
+        frame.contentDocument?.getElementById('aurora-dome')?.focus({preventScroll:true});
         break;
       case 'aurora:error':failed();break;
       case 'aurora:close':close();break;
     }
   });
-  if(!native)window.addEventListener('keydown',event=>{
-    if(isOpen()&&event.key==='Escape'){event.preventDefault();close();}
-  });
-  return {get open(){return isOpen();}};
+  return {get open(){return isOpen();},mount};
 }
