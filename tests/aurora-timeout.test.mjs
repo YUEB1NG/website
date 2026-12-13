@@ -24,10 +24,10 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
   }
   const trigger=new Element(),dialog=new Element(),status=new Element();
   const globals={
-    document:{
+    document:Object.assign(new EventTarget(),{hidden:false,
       querySelector:s=>s==='#tree-toggle'?trigger:dialog,
       createElement:()=>Object.assign(new Element(),{contentWindow:{}})
-    },
+    }),
     window:Object.assign(new EventTarget(),{setTimeout:(fn,ms)=>{tasks.set(++id,{fn,ms});return id;}}),
     location:{origin:'https://example.test'},
     history:{state:null,pushState(){},back(){}},
@@ -53,6 +53,23 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
     const task=tasks.get(id);assert.equal(task.ms,ms);tasks.delete(id);
     now+=ms+late;task.fn();
   };
+
+  // App switching during startup preserves the outstanding budget; a
+  // pageshow notification received while hidden cannot start a second timer.
+  const loading=open();
+  now+=4000;
+  document.hidden=true;
+  document.dispatchEvent(new Event('visibilitychange'));
+  window.dispatchEvent(new Event('pagehide'));
+  now+=60000;
+  window.dispatchEvent(new Event('pageshow'));
+  assert.equal(tasks.size,0);
+  document.hidden=false;
+  document.dispatchEvent(new Event('visibilitychange'));
+  window.dispatchEvent(new Event('pageshow'));
+  assert.equal(tasks.size,1);assert.equal(tasks.get(id).ms,11000);
+  send(loading,'ready');assert.equal(tasks.size,0);
+  send(loading,'close');run(60);
 
   // Normal and slightly late loads still time out in a single step.
   for(const lag of [0,850]){

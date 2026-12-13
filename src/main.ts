@@ -40,7 +40,7 @@ function measureText(){
 }
 const nameCycle=new RandomNameCycle();
 function resetName(){nameUnlocked=false;$('.english-name').style.opacity='1';$('.profile-name').style.opacity='0';$('.name-line').classList.remove('profile');$('.english-name').inert=false;$('.profile-name').setAttribute('aria-hidden','true');$('.profile-name').inert=true;const b=$('[data-reveal=name]');b.setAttribute('aria-expanded','false');$('#name-content').dataset.state='closed';}
-let width=innerWidth,height=innerHeight,x=width/2,y=height,targetX=x,targetY=y,vx=0,vy=0,textY=height,textV=0,active=false,dragging=false,reduced=media.matches;
+let width=Math.max(1,innerWidth),height=Math.max(1,innerHeight),x=width/2,y=height,targetX=x,targetY=y,vx=0,vy=0,textY=height,textV=0,active=false,dragging=false,reduced=media.matches;
 let last=performance.now(),elapsed=0,wordStarted=0,downX=0,downY=0,fromX=0,fromY=0,moved=false,tiltX=0,tiltY=0,smoothTiltX=0,smoothTiltY=0,pointer:number|null=null;
 let flipIndex=0,pressedOrb=false;
 // This excursion never advances the planet index or discards a football.
@@ -118,7 +118,11 @@ function replay(){
 }
 
 function resize(){
-  const oldHeight=height,oldWidth=width;width=app.clientWidth;height=app.clientHeight;
+  // A transient zero viewport during suspension must not enter the spring
+  // normalization: otherwise the next real size turns the scene position NaN.
+  const w=app.clientWidth,h=app.clientHeight;
+  if(!w||!h)return;
+  const oldHeight=height,oldWidth=width;width=w;height=h;
   const fraction=(oldHeight-y)/(oldHeight-planetY(oldHeight));
   y=height-fraction*(height-planetY(height));
   x=x/oldWidth*width;textY=textY/oldHeight*height;

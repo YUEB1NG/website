@@ -10,11 +10,22 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
   const isOpen=()=>dialog.hasAttribute('open');
   let frame:HTMLIFrameElement|undefined;
   let timer:number|undefined;
+  let watchdog:{pause():void;resume():void}|undefined;
+  function clearTimer(){
+    clearTimeout(timer);
+    watchdog=undefined;
+  }
+  // The child's first paint depends on rAF, which can be suspended in a
+  // background tab. Only spend the loading budget while the page is visible.
+  const pause=()=>watchdog?.pause(),resume=()=>watchdog?.resume();
+  document.addEventListener('visibilitychange',()=>document.hidden?pause():resume());
+  window.addEventListener('pagehide',pause);
+  window.addEventListener('pageshow',resume);
   let leaving=false,pointerEntry=false;
   let modality:'pointer'|'keyboard'|undefined;
 
   function finish(){
-    clearTimeout(timer);
+    clearTimer();
     frame?.remove();
     frame=undefined;
     // A key-initiated showModal() can otherwise leave :focus-visible stuck
@@ -33,7 +44,7 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
   function close(){
     if(!isOpen()||leaving)return;
     leaving=true;
-    clearTimeout(timer);
+    clearTimer();
     // Keep our outgoing image only until the underlying prism starts rising.
     travel(false);
     if(frame?.classList.contains('ready')){
@@ -47,7 +58,7 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
   }
 
   function failed(){
-    clearTimeout(timer);
+    clearTimer();
     status.textContent='Unable to open the tree. Returning…';
     dialog.removeAttribute('aria-busy');
     frame?.remove();
@@ -86,16 +97,34 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
     frame.title='Aurora Christmas tree';
     frame.tabIndex=-1;
     frame.src=treeURL;
-    const child=frame,timeout=15_000,deadline=performance.now()+timeout;
+    const child=frame;
+    let remaining=15_000,deadline=0,running=false,grace=false;
     const waiting=()=>frame===child&&!leaving&&!child.classList.contains('ready');
-    timer=window.setTimeout(()=>{
-      if(!waiting())return;
-      // A stalled main thread can queue both this timer and the child's
-      // ready message. Allow one short turn for that message, not a retry loop.
-      if(performance.now()-deadline>1000){
-        timer=window.setTimeout(()=>{if(waiting())failed();},2500);
-      }else failed();
-    },timeout);
+    watchdog={
+      pause(){
+        if(!running)return;
+        clearTimeout(timer);
+        remaining=Math.max(0,deadline-performance.now());
+        running=false;
+      },
+      resume(){
+        if(document.hidden||running||!waiting())return;
+        running=true;
+        deadline=performance.now()+remaining;
+        timer=window.setTimeout(()=>{
+          if(!waiting()||!running)return;
+          running=false;
+          // A stalled queue can hold both this timer and the child's ready
+          // message. Allow one short turn for the message, not a retry loop.
+          if(!grace&&performance.now()-deadline>1000){
+            grace=true;
+            remaining=2500;
+            resume();
+          }else failed();
+        },remaining);
+      }
+    };
+    resume();
     dialog.append(child);
   }
 
@@ -113,7 +142,7 @@ export function bindAurora(canOpen:()=>boolean, travel:(away:boolean)=>void){
     if(leaving||!frame||event.source!==frame.contentWindow||event.origin!==location.origin)return;
     switch(event.data?.type){
       case 'aurora:ready':
-        clearTimeout(timer);
+        clearTimer();
         dialog.removeAttribute('aria-busy');
         status.textContent='';
         frame.removeAttribute('tabindex');
