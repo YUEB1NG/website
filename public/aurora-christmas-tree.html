@@ -6005,7 +6005,7 @@ function startCompatibleTree(canvas) {
 
   const tree = makeTree();
   const sky = makeSky();
-  const colors = ['#cdd2da', '#dbe0e8', '#c2c7cf', '#eceef5'];
+  const colors = ['#a8caca', '#efc48d', '#a8c8ed', '#cf829b'];
   const sparks = Array.from({length: 640}, (_, i) => ({
     lane: i % 8, lag: random(), drift: random() * TAU, size: 0.3 + random()
   }));
@@ -6048,256 +6048,26 @@ function startCompatibleTree(canvas) {
     ctx.restore();
   }
 
-  // Three wakes condensed into a few moments of light, not continuous rails.
-  // Sample each shape once. The same grains unfurl and dissolve on every replay.
-  function glints(at, span, tint, count, shape) {
-    const grains = Array.from({length:count},(_,i) => {
-      const [x,y,z,energy,spin=0] = shape(i,random());
-      const phase = TAU*random(), scatter = .053*(random()+random()-1);
-      return {x:x+scatter*Math.cos(phase), y:y+scatter*Math.sin(phase), z,
-        phase, spin, drift:.6*random()+.4, energy, size:.61+.89*random(),
-        ink:random()<.28 ? tint : colors[i%4]};
-    });
-    return {at,span,grains};
-  }
-  const echoes = [
-    // Fern-like forks grow out from six unequal ice facets.
-    glints(.17,.112,'#b3e9ff',820,(i,u) => {
-      const arm=i%6, branch=Math.floor(i/6)%6;
-      const a=TAU*arm/6+.18;
-      const fork=branch<2 ? 0 : (branch%2 ? -1 : 1);
-      const across=fork*(branch<4 ? .23 : .145)*u;
-      const along=(fork ? (branch<4 ? .38 : .68)+.76*Math.abs(across) : u)
-                   *(.91+.09*Math.sin(arm*5.8));
-      return [along*Math.cos(a)-across*Math.sin(a),along*Math.sin(a)+across*Math.cos(a),
-              .25*Math.sin(a)*along,fork ? .68 : .95];
-    }),
-    // A silver crescent veiled behind its near, pale celeste orbital arc.
-    glints(.505,.155,'#8acfff',1320,(i,u) => {
-      const a=TAU*u;
-      if (i%5<3) {
-        const y=random()*2-1, r=.43*Math.sqrt(1-y*y);
-        return [r*Math.cos(a),.43*y,r*Math.sin(a),.29,1];
-      }
-      const reach=i%5===3 ? 1 : .92;
-      return [reach*Math.cos(a),0,reach*Math.sin(a),.82,2];
-    }),
-    // A pair of beamed quavers. Even the note heads are moving grains.
-    glints(.849,.101,'#ffe2ba',760,(i,u) => {
-      const side=i%2, part=Math.floor(i/2)%9;
-      const x=-.27+.85*side, y=-.56+.26*side;
-      if (part<4) {
-        const a=TAU*u, r=Math.sqrt(random());
-        return [x-.19+.24*r*Math.cos(a),y+.14*r*Math.sin(a)+.068*r*Math.cos(a),.14*side,.56];
-      }
-      if (part<7) return [x+.066*(random()-.5),y+1.15*u,.14*side,.77];
-      return [-.27+.85*u,.59+.26*u-.167*random(),.14*u,.95];
-    })
-  ];
-
-  function drawEcho(echo,age,project,scale) {
-    const anchor=flight(echo.at,0);
-    const music=echo.at===.849;
-    const drift=smooth(.52,1.1,age);
-    const turn=.57*(age-.32);
-    const c=Math.cos(turn), s=Math.sin(turn);
-    const spin=age*3.55;
-    const cc=Math.cos(spin), ss=Math.sin(spin);
-    const pixels=Math.min(1,scale/330);
-    for (const bead of echo.grains) {
-      const local=age-.084*bead.drift;
-      if (local<=0) continue;
-      const open=1-(1-smooth(0,.39,local))**1.8;
-      const loose=drift*bead.drift;
-      let x=bead.x*c-bead.y*s, y=bead.y*c+bead.x*s, z=bead.z;
-      let energy=bead.energy;
-      if (bead.spin) {
-        x=bead.x*cc-bead.z*ss;
-        z=bead.z*cc+bead.x*ss;
-        if (bead.spin===1) {
-          y=bead.y;
-          energy+=.24*z+.39*(1-Math.abs(z)/.43)+.5*(y-x);
-          energy=Math.max(.06,energy);
-        } else {
-          y=.39*x+.226*z;
-          x=.92*x-.094*z;
-          energy*=smooth(-.77,.15,z);
-        }
-      }
-      const lift=music ? smooth(.51,.95,local-.08*bead.drift) : 0;
-      const px=anchor.x+echo.span*(open*x+age*(music ? .49 : .05));
-      const py=anchor.y+echo.span*(open*y+age*.29);
-      const point=project(px*(1-lift)+.027*loose*Math.cos(bead.phase),
-        py+(1.015-py)*lift+.036*loose*(.65+Math.sin(bead.phase)),
-        anchor.z+z*echo.span*open);
-      const light=smooth(0,.20,local)*(1-smooth(.41,music ? 1.03 : .90,local));
-      const twinkle=.68+.26*Math.cos(16*local+bead.phase);
-      ctx.globalAlpha=Math.min(1,light*energy*twinkle*pixels*(1-.79*lift));
-      ctx.fillStyle=bead.ink;
-      const size=Math.max(.86,.0034*scale)*bead.size;
-      ctx.fillRect(point.x,point.y,size,size);
-    }
-  }
-
-  // The same narrow point draws a single veil. A loose, billowing hem
-  // follows over the last 2.5 seconds, with the night still visible through it.
-  const dust = Array.from({length:1380}, (_,i) => ({
-    age:(i+random())/1380, cross:random()*2-1, fuzz:random()+random()-1,
-    phase:TAU*random(), size:.59+.64*random(),
-  }));
-  function drawVeil(p,project,scale,amount,viewport) {
-    const lag=.715;
-    const count=216;
-    // Follow a section of gauze by its original point of release (u)
-    // and time since release (v), also used to detach individual embers.
-    function section(u,v) {
-      const delivered=u+lag*v;
-      const spine=coneRise(u,0,treeState.launchTurn);
-      const y=.06+.96*u;
-      const phi=TAU*(4.37*u-.245);
-      const dx=-Math.cos(phi), dz=.85*Math.sin(phi);
-      const loose=smooth(.055,.251,v);
-      const curl=Math.sin(phi*.56+8.8*v+.7);
-      const gust=loose*(.62*curl+.38*Math.sin(1.58*phi-3.93*v));
-      const billow=smooth(.48,.72,delivered)*smooth(.62,.91,v);
-      const tide=Math.sin(.77*phi-5.2*v-.6);
-      const centerX=spine.x/7.73+.035*gust+billow*(.041*dx+.011*curl);
-      const centerZ=spine.z/7.73+billow*.042*dz;
-      const centerY=y+(.09-.31*y-.128*smooth(.033,.46,v))*centerZ
-                    +loose*(.031*tide+.010*Math.sin(2.13*phi-3*v)+.012*Math.sin(2.59*phi+4*v))-billow*(.012+.024*curl);
-      const roll=.50*Math.sin(phi*.61-4.7*v)+.37*Math.sin(phi+1.85*v)+.58*gust;
-      const grazing=.20+.80*smooth(.0,.66,Math.abs(dz));
-      const c=Math.cos(roll), s=Math.sin(roll);
-      const width=(.004+.090*(1-(1-v)**2.25))*(1-.44*smooth(.68,.965,u))
-                  *(1+.30*gust+.18*loose*Math.sin(1.21*phi+2*v)+.41*billow);
-      const bow=.31*Math.sin(phi-.68+2.5*v)+.19*loose*Math.sin(1.4*phi+4*v);
-      function at(rib,fuzz) {
-        const scallop=.15*loose*Math.sin(1.67*phi+4*v+rib*2.1);
-        const side=width*(rib*grazing*(1+scallop)+bow+.13*fuzz);
-        const fold=width*(.32*rib*rib+.19*Math.sin(3.5*rib+5*v+1.3*phi)+.25*fuzz);
-        const foldAway=1-.71*loose*(1-grazing);
-        const out=(side*s+fold*c+.26*width*rib*(1-grazing))*foldAway;
-        // Bend back with the current before the far edge of a narrow screen.
-        const x=centerX+out*dx, reach=Math.abs(x);
-        const drift=reach<.28 || !loose ? x : Math.sign(x)*(.28+.11*Math.tanh((reach-.28)/.11));
-        return project(drift,centerY+side*c-fold*s,centerZ+out*dz);
-      }
-      return {at,roll,grazing,phi,billow,loose};
-    }
-    let next=0, prev=null;
-    for (let i=0; i<=count; i++) {
-      const v=i/count, u=p-lag*v;
-      if (u<=.025) break;
-      const {at,roll,grazing,phi,billow,loose}=section(u,v);
-      const clear=Math.min(Math.abs(u-.17),Math.abs(u-.505),Math.abs(u-.849));
-      const shineThrough=1-.77*(1-smooth(.017,.064,clear))*(1-smooth(.22,.37,p-u))*smooth(.031,.095,v);
-      const lit=.72+.22*Math.sin(phi)+loose*(.09-.04*Math.sin(phi));
-      const energy=amount*(1-smooth(.48,1,v))*smooth(.025,.095,u)*shineThrough*lit*(1-.23*billow);
-      const from=at(-1,0), to=at(1,0);
-      if (prev) {
-        const gleam=.50+.22*Math.sin(roll+1.1*phi+.43);
-        // Shade across the true local normal. Sampling along the tilted ribs
-        // leaves conspicuous sawteeth where adjacent sections bend.
-        const ax=.5*(from.x+prev.from.x), ay=.5*(from.y+prev.from.y);
-        const bx=.5*(to.x+prev.to.x), by=.5*(to.y+prev.to.y);
-        const tx=from.x+to.x-prev.from.x-prev.to.x, ty=from.y+to.y-prev.from.y-prev.to.y;
-        const slide=((bx-ax)*tx+(by-ay)*ty)/Math.max(.001,tx*tx+ty*ty);
-        const shade=ctx.createLinearGradient(ax+.5*slide*tx,ay+.5*slide*ty,bx-.5*slide*tx,by-.5*slide*ty);
-        shade.addColorStop(0,'rgba(145,170,214,0)');
-        if (!loose) {
-          shade.addColorStop(.098,'rgba(169,186,229,.085)');
-          shade.addColorStop(.15,'rgba(163,186,225,.055)');
-          shade.addColorStop(.64*gleam,'rgba(188,213,241,.12)');
-          shade.addColorStop(gleam,'rgba(226,242,255,.406)');
-          shade.addColorStop(.55+.45*gleam,'rgba(177,203,226,.106)');
-          shade.addColorStop(.912,'rgba(176,199,231,.105)');
-        } else {
-          shade.addColorStop(.28*gleam,'rgba(166,187,213,.042)');
-          shade.addColorStop(.51*gleam,'rgba(181,198,219,.154)');
-          shade.addColorStop(.62*gleam,'rgba(183,208,236,.118)');
-          shade.addColorStop(gleam,'rgba(226,242,255,.45)');
-          shade.addColorStop(.50+.50*gleam,'rgba(177,203,226,.132)');
-          shade.addColorStop(.84+.16*gleam,'rgba(171,193,220,.026)');
-        }
-        shade.addColorStop(1,'rgba(155,179,214,0)');
-        ctx.fillStyle=shade;
-        ctx.globalAlpha=energy*(.44+.56*grazing-.34*loose*(1-grazing));
-        ctx.beginPath();
-        ctx.moveTo(prev.from.x,prev.from.y);
-        ctx.lineTo(prev.to.x,prev.to.y);
-        ctx.lineTo(to.x,to.y);
-        ctx.lineTo(from.x,from.y);
-        ctx.closePath();
-        ctx.fill();
-        while (next<dust.length && dust[next].age<v) {
-          const mote=dust[next++];
-          const rib=mote.cross;
-          const point=at(rib,mote.fuzz);
-          const jitter=(mote.age*count-i)*scale*.021;
-          const glow=(.80+.19*rib)*(1-.64*smooth(.68,1,Math.abs(rib)));
-          const shine=.28+.13*Math.cos(6*p+mote.phase);
-          ctx.fillStyle=colors[(mote.phase*4/TAU)|0];
-          ctx.globalAlpha=energy*shine*glow;
-          const size=Math.max(.84,.0033*scale)*mote.size;
-          ctx.fillRect(point.x-jitter*Math.sin(phi),point.y+.14*jitter,size,size);
-        }
-      }
-      prev={from,to};
-    }
-    // Hold the release point in tree space. The faintest grains peel off
-    // the old hem, drift sideways under drag and sink as the fabric fades.
-    if (p<.48) return;
-    for (let j=0;j<dust.length;j+=4) {
-      const ember=dust[j];
-      const u=.055+.43*ember.age, v=.68+.064*ember.fuzz;
-      const age=(p-u-lag*v)/(.192+.054*ember.cross);
-      if (age<=0 || age>=1) continue;
-      const anchor=section(u,v).at(ember.cross,.53*ember.fuzz);
-      const drift=age*(2-age), dx=.055*Math.cos(ember.phase)-.074*Math.cos(TAU*(4.37*u-.245));
-      const speed=.02+.044*Math.sin(ember.phase);
-      const x=anchor.x+scale*dx*drift;
-      const side=Math.min(x,viewport-x);
-      const edge=smooth(.032,.18,side/scale);
-      const y=anchor.y+scale*(.098*age*age-speed*drift);
-      const light=smooth(.48,.68,p)*smooth(0,.23,age)*(1-smooth(.31,1,age));
-      const size=Math.max(.9,.0041*scale)*ember.size;
-      ctx.globalAlpha=amount*light*edge*(.42+.12*Math.cos(14*age+ember.phase));
-      ctx.fillStyle=colors[(j>>2)%4];
-      ctx.fillRect(x,y,size,size);
-      if (j%12===0) {
-        ctx.globalAlpha*=.45;
-        ctx.fillRect(x-(1-age)*dx*scale*.06,y-(.098*age-speed*(1-age))*scale*.06,size*.82,size*.82);
-      }
-    }
-  }
-
-  function drawFlight(t, project, scale, w, h, r) {
-    if (t > 5.5) return;
+  function drawFlight(t, project, scale) {
+    if (t > 5.35) return;
     const p = clamp01((t - 1.35) / 3.55);
     const release = smooth(1.1, 1.75, t);
     const fade = 1 - smooth(4.84, 5.35, t);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (const echo of echoes) {
-      const age=t-(1.35+3.55*echo.at);
-      if (age>0 && age<1.12) drawEcho(echo,age,project,scale);
-    }
-    const veilMix=smooth(.017,.112,p)*(1-smooth(.865,.998,p));
-    if (veilMix>0) drawVeil(p,project,scale,veilMix*fade,w);
     for (const s of sparks) {
-      const tail = Math.min(p, .108) * s.lag;
+      const tail = Math.min(p, 0.209) * s.lag;
       const head = flight(p - tail, s.lane);
       const orbit = s.drift + 1.3 * t;
       const drift = (1 - release) * (0.025 + 0.22 * s.lag);
-      const fringe = (.003 + (.010-.003*veilMix) * s.lag) * release;
+      const fringe = (0.004 + 0.021 * s.lag) * release;
       const x = head.x + drift * Math.sin(orbit) + fringe * Math.cos(orbit * 2);
       const y = head.y + drift * 0.45 * Math.sin(orbit * 1.3) + fringe * Math.sin(orbit);
       const point = project(x, y, head.z + drift * Math.cos(orbit));
-      const grain = (0.63 + 0.0012 * scale) * s.size;
+      const r = (0.5 + 0.001 * scale) * s.size;
       ctx.fillStyle = colors[s.lane % 4];
-      const gap = Math.hypot(point.x-w*.5,h-point.y)-r;
-      ctx.globalAlpha = fade * smooth(.04*r,.31*r,gap) * (.24+.55*(1-s.lag))*(1-smooth(.66,1,s.lag))*(1-.69*veilMix) * (0.3 + 0.7 * release);
-      ctx.fillRect(point.x, point.y, grain, grain);
+      ctx.globalAlpha = fade * (0.12 + 0.7 * (1 - s.lag)) * (0.3 + 0.7 * release);
+      ctx.fillRect(point.x, point.y, r, r);
     }
     ctx.globalAlpha = fade * release;
     for (let lane = 0; lane < 8; lane++) {
@@ -6357,7 +6127,7 @@ function startCompatibleTree(canvas) {
     drawSky(ctx, sky, t, w, h, scale, top);
     drawFootlight(treeTime, base, scale, arc.radius);
     drawTree(ctx, tree, treeTime, project, scale, arc.top + 32 * (1-smooth(11,12,t)));
-    drawFlight(treeTime, project, scale, w, h, arc.radius);
+    drawFlight(treeTime, project, scale);
     drawCrest(treeTime, project, scale);
     drawCompatiblePrism(ctx, w, h, arc.radius, motion.matches ? 0 : t);
     drawFinale(ctx, sky, t, w, h, scale, top, base, treeTime);
