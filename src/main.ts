@@ -1,5 +1,5 @@
-import { startCoverUpdates, setCoverOrbitMode, loadFloatingCovers } from './assets';
-import { bindAurora } from './aurora';
+import { floatingCoversReady, startCoverUpdates, setCoverOrbitMode, loadFloatingCovers } from './assets';
+import { bindAurora, treePrefetch } from './aurora';
 import { entranceState } from './entrance';
 import { ObjectCaption } from './object-caption';
 import { Scene } from './scene';
@@ -300,12 +300,20 @@ window.addEventListener('resize',resize);
 new ResizeObserver(()=>{if(app.clientWidth!==width||app.clientHeight!==height)resize();}).observe(app);
 media.addEventListener('change',()=>{reduced=media.matches;if(reduced){blueprint.finish();if(!toTree)setActive(active);}});
 
+// Keep the blueprint, scene initialization and first greeting out of the
+// speculation budget. Nothing in the foreground waits for the tree.
+let coversReady=false;
+void floatingCoversReady.then(()=>{coversReady=true;},()=>{});
+const warmTree=treePrefetch(()=>coversReady&&homeVisible()&&entryAge>=1&&!reduced&&!app.inert&&
+  !blueprint.active&&!fromTree&&!dragging&&!planets.objectUI.busy);
+
 // Keep the two renderers off the GPU while the tree is on screen.
 let sceneFrame=0,dusk=0;
 const aurora=bindAurora(restoring=>(active||restoring)&&!dragging&&!blueprint.active,open=>{
   clearHold();cancelTap();lastTapAt=0;
   // Browser Forward can revisit the tree after Escape returned to rest.
   // Preserve that state rather than selecting a different planet on exit.
+  if(open)warmTree.visited();
   toTree=open;fromTree=!open&&active;
   targetX=width/2;targetY=homeVisible()?planetY(height):height;
   if(open)document.documentElement.dataset.aurora='true';
@@ -379,6 +387,7 @@ function tick(now:number){
   scene.render({x,y,radius,active:homeVisible()&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day:daylight,planetMix,orbit:orbit&&homeVisible(),threeParticles:planets.available});
   planets.render(x,y,radius,planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames);
   if(lastObjectName!==planets.objectName)syncObject();
+  warmTree.schedule();
   if(docked){sceneFrame=0;aurora.dock();}
   else sceneFrame=requestAnimationFrame(tick);
 }

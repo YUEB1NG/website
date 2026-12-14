@@ -174,9 +174,9 @@ export function createFootballParticles(){
     let key=930811;
     const roll=()=>((key=Math.imul(key,1664525)+1013904223>>>0)/4294967296);
     for(let i=0;i<count;i++){
-      scatter[i*3]=roll()*2-1;                         // arc length
-      scatter[i*3+1]=(roll()+roll()-1);               // across each seam
-      scatter[i*3+2]=roll()<.70?roll():-roll();      // front / return
+      scatter[i*3]=roll()*2-1;                         // phase within the flight
+      scatter[i*3+1]=(roll()+roll()-1);               // local spray width
+      scatter[i*3+2]=roll()<.70?roll():-roll();      // signed path seed
       delay[i]=roll();                                // stable density rank
     }
     const geometry=new THREE.BufferGeometry();
@@ -242,8 +242,7 @@ export class FootballTransition {
     this.localSpin.multiplyMatrices(this.source.matrix,this.initialInverse);
     const u=this.points.material.uniforms;
     u.sourceSpin.value.copy(this.localSpin);
-    // A moving pair of open seams: the hero strand visits the front as its
-    // counterstrand rolls behind. Same angular velocity as both real meshes.
+    // Carry each preset through the same angular clock as both meshes.
     u.orbit.value.set(Math.cos(this.turn-1.12), Math.sin(this.turn-1.12));
     u.density.value=THREE.MathUtils.clamp(.14+radius*.00135,.18,.53);
     this.target.updateMatrix();this.points.material.uniforms.destinationMatrix.value.copy(this.target.matrix);

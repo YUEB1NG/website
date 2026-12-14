@@ -1,9 +1,10 @@
+const treeURL='/aurora-christmas-tree.html';
+
 /** The glass dome is the hand-off point between the two WebGL scenes. */
 export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:boolean)=>void){
   const trigger=document.querySelector<HTMLButtonElement>('#tree-toggle')!;
   const dialog=document.querySelector<HTMLDialogElement>('#aurora-dialog')!;
   const status=dialog.querySelector<HTMLElement>('[role=status]')!;
-  const treeURL='/aurora-christmas-tree.html';
   const historyKey=performance.timeOrigin;
   const native=typeof dialog.showModal==='function' && typeof dialog.close==='function';
   const background=native?null:document.getElementById('wabi');
@@ -26,6 +27,7 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
   let modality:'pointer'|'keyboard'|undefined;
 
   function finish(){
+    cancelTap();
     clearTimer();
     dialog.removeAttribute('data-horizon');
     dialog.removeAttribute('aria-busy');
@@ -65,6 +67,7 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
   }
 
   function failed(){
+    cancelTap();
     clearTimer();
     status.classList.remove('sr-only');
     status.textContent='暂时无法显示圣诞树，即将返回。';
@@ -95,8 +98,8 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
       dialog.focus({preventScroll:true});
     }
     travel(true);
-    // Start the network leg on intent, never on the homepage or on hover.
-    // Parsing can overlap the descent. The two WebGL renderers should not.
+    // Always navigate normally on intent, even if idle prefetch failed or
+    // is still in flight. The browser owns validation and frame security.
     dialog.setAttribute('aria-busy','true');
     status.classList.add('sr-only');
     status.textContent='正在进入圣诞树';
@@ -172,7 +175,64 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
   trigger.addEventListener('click',open);
   trigger.addEventListener('blur',()=>{delete trigger.dataset.returnedBy;});
   trigger.addEventListener('keydown',()=>{delete trigger.dataset.returnedBy;});
-  // Only the child's curved dome handles short taps / keyboard activation.
+  // The modal makes the parent prism inert. While the child is loading,
+  // hit-test that same glass (not the rotating glint's bounding box). This
+  // also follows the last part of its descent and any viewport changes.
+  const orb=document.querySelector<HTMLElement>('#orb')!;
+  function onGlass(e:MouseEvent){
+    const {left,top,width,bottom}=orb.getBoundingClientRect(),r=width/2;
+    return bottom>=dialog.clientHeight&&e.clientY<=dialog.clientHeight&&
+      Math.hypot(e.clientX-left-r,e.clientY-top-r)<=r;
+  }
+  let tap:{id:number;x:number;y:number;at:number;child:HTMLIFrameElement}|undefined;
+  const cancelTap=()=>{tap=undefined;};
+  let lastRelease=-Infinity;
+  dialog.addEventListener('pointerdown',e=>{
+    if(tap||!e.isPrimary){cancelTap();return;}
+    if(!frame||leaving||!dialog.hasAttribute('aria-busy')||e.button!==0||!onGlass(e))return;
+    e.preventDefault();
+    tap={id:e.pointerId,x:e.clientX,y:e.clientY,at:e.timeStamp,child:frame};
+    // Finish a tap begun on the glass even when ready lands mid-press.
+    if(e.isTrusted)dialog.setPointerCapture(e.pointerId);
+  });
+  function checkTap(e:PointerEvent){
+    if(tap?.id===e.pointerId&&(Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8||!onGlass(e)))cancelTap();
+  }
+  dialog.addEventListener('pointermove',checkTap);
+  dialog.addEventListener('pointerup',e=>{
+    lastRelease=e.timeStamp;
+    checkTap(e);
+    if(!tap||tap.id!==e.pointerId)return;
+    const {at,child}=tap;
+    cancelTap();
+    if(frame!==child||e.timeStamp-at>=550)return;
+    modality='pointer';
+    close();
+  });
+  // WebKit may send a standalone click while an iframe navigation is
+  // pending. Ignore a paired pointerup's click, especially after a drag.
+  dialog.addEventListener('click',e=>{
+    if(!e.isTrusted||e.timeStamp-lastRelease<32||!dialog.hasAttribute('aria-busy')||!onGlass(e))return;
+    modality='pointer';
+    close();
+  });
+  // No compatibility click on the home page just uncovered by pointerup.
+  dialog.addEventListener('touchend',e=>{
+    if(e.cancelable&&(leaving||!isOpen()))e.preventDefault();
+  },{passive:false});
+  for(const type of ['pointercancel','lostpointercapture'])dialog.addEventListener(type,cancelTap);
+  for(const type of ['pagehide','resize'])window.addEventListener(type,cancelTap);
+  window.addEventListener('blur',()=>{if(tap&&!document.hasFocus())cancelTap();});
+  document.addEventListener('visibilitychange',cancelTap);
+  dialog.addEventListener('keydown',e=>{
+    if(!dialog.hasAttribute('data-horizon')||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(e.key==='Enter'||e.key===' '){
+      e.preventDefault();
+      modality='keyboard';
+      close();
+    }
+  });
+  // Once ready, only the child's curved dome handles new gestures.
   // The browser's Back command still traverses our same-document entry.
   dialog.addEventListener('cancel',event=>event.preventDefault());
   window.addEventListener('popstate',()=>{
@@ -191,4 +251,40 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
     }
   });
   return {get open(){return isOpen();},get loading(){return dialog.hasAttribute('aria-busy');},dock};
+}
+
+/** Warm only the HTTP cache. No child document, scripts or WebGL until a tap. */
+export function treePrefetch(homeSettled:()=>boolean){
+  let scheduled=false,done=false,waiting:AbortController|undefined;
+  const allowed=()=>!done&&homeSettled()&&!document.hidden;
+  function warm(){
+    scheduled=false;
+    // An idle callback may run after a tap, drag, replay or backgrounding.
+    if(!allowed())return;
+    done=true;
+    const connection=(navigator as Navigator & {
+      connection?:{saveData?:boolean;effectiveType?:string;downlink?:number};
+    }).connection;
+    if(!navigator.onLine||connection?.saveData||matchMedia('(prefers-reduced-data: reduce)').matches||
+       ['slow-2g','2g','3g'].includes(connection?.effectiveType??'')||(connection?.downlink??Infinity)<1.5)return;
+    // Same URL and default cache semantics as the iframe. Drain the body
+    // without decoding or retaining it; no-cache still revalidates its ETag.
+    const request=waiting=new AbortController();
+    const expiry=setTimeout(()=>request.abort(),5000);
+    void fetch(treeURL,{mode:'same-origin',priority:'low',redirect:'error',signal:request.signal})
+      .then(response=>response.blob())
+      .catch(()=>{/* The normal entry remains available. */})
+      .finally(()=>{waiting=undefined;clearTimeout(expiry);});
+  }
+  return {
+    schedule(){
+      if(scheduled||!allowed())return;
+      scheduled=true;
+      if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(warm);
+      else window.setTimeout(warm,250);
+    },
+    // Give intent priority. WebKit can otherwise run two full transfers
+    // concurrently, even when the speculative response has begun streaming.
+    visited(){done=true;waiting?.abort();}
+  };
 }

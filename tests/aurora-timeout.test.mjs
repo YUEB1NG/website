@@ -23,9 +23,11 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
     focus(){}
   }
   const trigger=new Element(),dialog=new Element(),status=new Element();
+  dialog.clientHeight=844;
+  const orb={getBoundingClientRect:()=>({left:14,top:663,width:362,bottom:1025})};
   const globals={
     document:Object.assign(new EventTarget(),{hidden:false,
-      querySelector:s=>s==='#tree-toggle'?trigger:dialog,
+      querySelector:s=>s==='#tree-toggle'?trigger:s==='#orb'?orb:dialog,
       createElement:()=>Object.assign(new Element(),{contentWindow:{}})
     }),
     window:Object.assign(new EventTarget(),{setTimeout:(fn,ms)=>{tasks.set(++id,{fn,ms});return id;}}),
@@ -93,6 +95,33 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
   // A cancelled slow visit cannot flash its light on the next entrance.
   open();window.dispatchEvent(new Event('popstate'));
   assert.ok(!dialog.hasAttribute('data-horizon'));assert.equal(tasks.size,0);
+  // The rotating glint is not a rectangular return button. Only a short,
+  // single-pointer tap on the actual glass should abort a slow download.
+  const point=(type,x=195,y=733,extra={})=>dialog.dispatchEvent(Object.assign(
+    new Event('pointer'+type,{cancelable:true}),
+    {pointerId:1,isPrimary:true,button:0,clientX:x,clientY:y,...extra}
+  ));
+  const cancelled=open(),late=tasks.get(id).fn;
+  point('down',39,682);point('up',39,682); // bounding box corner
+  point('down',195,390);point('up',195,390); // sky
+  point('down');point('move',211);point('up');
+  point('down');point('cancel');point('up');
+  point('down');point('down',232,733,{pointerId:2,isPrimary:false});point('up');
+  point('down');window.dispatchEvent(new Event('resize'));point('up');
+  assert.equal(dialog.child,cancelled);assert.ok(tree.loading);
+  assert.ok(dialog.dispatchEvent(new Event('touchend',{cancelable:true})));
+  point('down');point('up');
+  assert.ok(!tree.open&&!tree.loading);assert.equal(tasks.size,0);
+  assert.equal(trigger.dataset.returnedBy,'pointer');
+  assert.ok(!dialog.dispatchEvent(new Event('touchend',{cancelable:true})));
+  const fresh=open();late();send(cancelled,'ready');send(cancelled,'close');
+  assert.equal(dialog.child,fresh);assert.ok(tree.loading);
+  point('down');send(fresh,'ready');point('up');run(60);
+  assert.ok(!tree.open&&!tree.loading);
+  const done=open();send(done,'ready');point('down');point('up');
+  assert.equal(dialog.child,done);assert.equal(tasks.size,0);
+  send(done,'close');run(60);
+
   // App switching during startup preserves the outstanding budget; a
   // pageshow notification received while hidden cannot start a second timer.
   const loading=open();

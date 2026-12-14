@@ -6,7 +6,7 @@ import {Script} from 'node:vm';
 const text=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const tree=text('public/aurora-christmas-tree.html');
 
-test('tree is an opt-in page, never a homepage preload',()=>{
+test('tree is never embedded or preloaded by the initial document',()=>{
   const home=text('index.html');
   assert.match(home,/<button id="tree-toggle"[^>]+>Hi <span id="there">There\.<\/span>/);
   assert.doesNotMatch(home,/aurora-christmas-tree\.html|<iframe\b/i);

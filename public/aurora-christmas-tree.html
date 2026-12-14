@@ -4604,7 +4604,9 @@ void main() {
 // replay use this clock, including after suspension or a renderer handoff.
 const treeClock = (() => {
   let hiddenAt = document.hidden ? performance.now() : null;
-  let skipped = 0, epoch;
+  const scoreHost = window.frameElement;
+  let skipped = 0, epoch, initial;
+  const waiting = () => scoreHost?.hasAttribute('data-hold-score');
   const watchers = new Set();
   function now(stamp = performance.now()) { return (hiddenAt ?? stamp) - skipped; }
   function pause() {
@@ -4625,8 +4627,20 @@ const treeClock = (() => {
   window.addEventListener('pageshow', resume);
   return {
     now, get paused() { return hiddenAt !== null; },
-    start(offset = 0) { epoch ??= now() - offset * 1000; },
-    seconds(ms) { return Math.max(0, ms - epoch) / 1000; },
+    start(offset = 0) {
+      if (initial !== undefined) return;
+      initial = offset * 1000;
+      if (!waiting()) epoch = now() - initial;
+    },
+    seconds(ms) {
+      // A prefetched iframe can paint before the glass has docked. Hold the
+      // opening frame without blocking the first-paint handshake.
+      if (epoch === undefined) {
+        if (waiting() || hiddenAt !== null) return (initial ?? 0) / 1000;
+        epoch = ms - (initial ?? 0);
+      }
+      return Math.max(0, ms - epoch) / 1000;
+    },
     watch(pause, resume) {
       const handler = {pause, resume};
       watchers.add(handler);
@@ -6683,7 +6697,10 @@ const grainVertex = /* glsl */ `
                  *(1.-smoothstep(tip+.03,tip+.48,arrival));
     if (crest>0.) {
       float dome=exp(-5.*dot(world.xz,world.xz));
-      world.y+=strand*crest*(.034+.36*dome)*(.21+seed*seed+.21*initial.y);
+      // The branch blend is zero at the tip. Keep the round cap on the
+      // arriving grains, then ease back to the original falling dust.
+      float lift=mix(1.,strand,smoothstep(tip+.08,tip+.56,uTime));
+      world.y+=lift*crest*(.034+.36*dome)*(.21+seed*seed+.21*initial.y);
     }
     vec4 mv=modelViewMatrix*vec4(world,1.);
     gl_Position=treeClip(mv);
