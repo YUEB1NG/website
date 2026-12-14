@@ -17,7 +17,7 @@ type Mode='planet'|'football';
 type Burst={sprite:THREE.Sprite;origin:THREE.Vector3;offset:THREE.Vector3;size:THREE.Vector3;age:number;life:number;spin:number;lift:number};
 // Keep the original tap target, gesture spring, portrait orbit and glass prism.
 // Scale only the shared 3D parent (worlds, match balls and their morph) and halo.
-const modelScale=.9;
+export const modelScale=.9;
 const smooth=(x:number)=>x*x*(3-2*x);
 
 export class Planets {

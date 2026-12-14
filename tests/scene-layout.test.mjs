@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {greetingY,planetY,prismPose,worldRadius} from '../src/scene-layout.ts';
+import {domeReveal,greetingY,planetY,prismPose,worldRadius} from '../src/scene-layout.ts';
 
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' differs from '+b);
 
@@ -50,5 +50,25 @@ test('shrink the rendered worlds by 30% at every size without changing the prism
     const radius=worldRadius(width,height,offset);
     close(prismPose(height,y,radius).radius,prior*.70);
     close(prismPose(height,height,radius).radius,Math.min(200,height*.415));
+  }
+});
+
+test('the returning prism tucks its antialiased edge inside the globe before the surface arrives',()=>{
+  for(const [width,height,offset] of [[390,844,62.4],[1440,900,67.2],[844,320,43.2],[320,568,57.6],[1536,1280,67.2]]){
+    const inner=worldRadius(width,height,offset);
+    for(const outer of [Math.min(200,height*.415),Math.min(200,width*.465,height*.265)]){
+      let lastRadius=outer,lastMix=0;
+      for(let i=0;i<=1000;i++){
+        const progress=i/1000, radius=outer+(inner-outer)*progress;
+        const {glassRadius,surfaceMix}=domeReveal(progress,radius,.9);
+        assert.ok(glassRadius<=lastRadius && glassRadius>0);
+        assert.ok(surfaceMix>=lastMix && surfaceMix<=1);
+        if(i<=266)close(glassRadius,radius);
+        if(i<=430)close(surfaceMix,0);
+        if(surfaceMix>0)assert.ok(glassRadius+1.5<=radius*.9);
+        lastRadius=glassRadius;lastMix=surfaceMix;
+      }
+      close(lastMix,1);
+    }
   }
 });

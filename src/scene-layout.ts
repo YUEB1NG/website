@@ -26,3 +26,17 @@ export function prismPose(height:number,y:number,inner=50){
   const t=Math.max(0,Math.min(1,(150*progress-40)/110));
   return {progress,radius,mix:t*t*(3-2*t)};
 }
+
+// The glass and globe use separate canvases. During a rise the prismatic
+// edge (including its 1.5px antialias fringe) must fit inside the smaller
+// globe before any of the globe becomes visible. Both follow spring travel;
+// no extra timer, scale animation or change to the input/caption geometry.
+export function domeReveal(progress:number,radius:number,scale:number){
+  const start=40/150, reveal=.43;
+  const ease=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
+  const fold=ease((progress-start)/(reveal-start));
+  return {
+    glassRadius:radius-((1-scale)*radius+2)*fold,
+    surfaceMix:ease((progress-reveal)/(1-reveal)),
+  };
+}

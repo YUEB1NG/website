@@ -3,9 +3,9 @@ import { bindAurora, treePrefetch } from './aurora';
 import { entranceState } from './entrance';
 import { ObjectCaption } from './object-caption';
 import { Scene } from './scene';
-import { greetingY, planetY, prismPose, worldRadius } from './scene-layout';
+import { domeReveal, greetingY, planetY, prismPose, worldRadius } from './scene-layout';
 import { opening as blueprint } from './blueprint';
-import { Planets, planetNames } from './planets';
+import { modelScale, Planets, planetNames } from './planets';
 import { syncTheme, toggleTheme } from './theme';
 import { revealCycle, RandomNameCycle } from './reveal-cycle';
 import { initRegionalSocial } from './regional-social';
@@ -44,7 +44,7 @@ let width=Math.max(1,innerWidth),height=Math.max(1,innerHeight),x=width/2,y=heig
 let last=performance.now(),elapsed=0,wordStarted=0,downX=0,downY=0,fromX=0,fromY=0,moved=false,tiltX=0,tiltY=0,smoothTiltX=0,smoothTiltY=0,pointer:number|null=null;
 let flipIndex=0,pressedOrb=false;
 // This excursion never advances the planet index or discards a football.
-let toTree=false,fromTree=false;
+let toTree=false,fromTree=false,fromDome=true;
 const homeVisible=()=>active&&!toTree;
 let tapTimer:ReturnType<typeof setTimeout>|undefined,lastTouchEnd=0,lastTapAt=0,lastTapX=0,lastTapY=0,lastDoubleBurst=-Infinity;
 function cancelTap(){if(tapTimer!==undefined)clearTimeout(tapTimer);tapTimer=undefined;}
@@ -370,7 +370,7 @@ function tick(now:number){
     flipWord.style.opacity=String(phase.opacity);
   }
 
-  const {radius,mix}=updateDOM(), day=document.documentElement.dataset.theme==='day';
+  const {progress,radius,mix}=updateDOM(), day=document.documentElement.dataset.theme==='day';
   const incoming=hasEntered?(planetIndex+1)%planetNames.length:2;
   const waiting=!active&&(dragging||queuedEntry)&&!planets.canSelect(incoming);
   const planetMix=planets.available&&!waiting?mix:0;
@@ -384,8 +384,14 @@ function tick(now:number){
   // Night visitors stay at zero throughout, including while waiting.
   dusk=reduced||docked?(toTree?1:0):clamp(dusk+(toTree?dt:-dt)/.32,0,1);
   const daylight=day?1-dusk*dusk*(3-2*dusk):0;
-  scene.render({x,y,radius,active:homeVisible()&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day:daylight,planetMix,orbit:orbit&&homeVisible(),threeParticles:planets.available});
-  planets.render(x,y,radius,planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames);
+  // Latch at each end so an interrupted drag retraces its curve instead
+  // of switching radii mid-frame. Descents still use the original prism.
+  if(mix===0)fromDome=true;
+  else if(progress>.995)fromDome=false;
+  const rise=fromDome&&planetMix>0&&!reduced&&scene.renderer==='webgl'
+    ?domeReveal(progress,radius,modelScale):null;
+  scene.render({x,y,radius:rise?.glassRadius??radius,active:homeVisible()&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day:daylight,planetMix,orbit:orbit&&homeVisible(),threeParticles:planets.available});
+  planets.render(x,y,radius,rise?.surfaceMix??planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames);
   if(lastObjectName!==planets.objectName)syncObject();
   warmTree.schedule();
   if(docked){sceneFrame=0;aurora.dock();}
