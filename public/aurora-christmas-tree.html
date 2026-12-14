@@ -4632,8 +4632,18 @@ const treeClock = (() => {
     // frame. Repaint what was shown without starting or advancing the score.
     get lastSeconds() { return lastSeconds ?? initial / 1000; },
     start(offset = 0) {
-      initial ??= offset * 1000;
-      if (!waiting()) epoch ??= now() - initial;
+      if (initial !== undefined) return;
+      initial = offset * 1000;
+      if (!waiting()) epoch = now() - initial;
+    },
+    settle(seconds) {
+      // Keep the static cue as the next motion frame's origin. The visitor
+      // may turn reduced motion off while the tab is suspended: no change
+      // event is required to remember the already-visible tree and script.
+      initial = seconds * 1000;
+      epoch = undefined;
+      lastSeconds = seconds;
+      return seconds;
     },
     seconds(ms) {
       // A blocked event queue can separate first paint and visible reveal.
@@ -6061,6 +6071,7 @@ const FIRST_GRAIN = WOOD_SET - .44;
 // Enter the existing clock score on its gathering beat, not after a long
 // near-black lead-in. The rising thread is underway 400 ms after reveal.
 const SCORE_START = FLIGHT_START - .40;
+const SETTLED_SCORE = 19 - SCORE_START;
 const flightProgress = t => Math.max(0, Math.min(1, (t - FLIGHT_START) / (FLIGHT_END - FLIGHT_START)));
 
 function sampleFlight(progress, lane, out = []) {
@@ -6484,7 +6495,8 @@ function startCompatibleTree(canvas) {
   function paint(stamp) {
     if (treeClock.paused || !canvas.clientWidth || !canvas.clientHeight) return;
     const now = treeClock.now(stamp);
-    const t = motion.matches ? 19 : SCORE_START + treeClock.seconds(now);
+    const seconds = motion.matches ? treeClock.settle(SETTLED_SCORE) : treeClock.seconds(now);
+    const t = SCORE_START + seconds;
     const treeTime = actions.time(t, now, FLIGHT_START, 14);
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const arc = treeArcLayout(w,h,sky.aspect);
@@ -8871,7 +8883,6 @@ let finalY = 0;
 let drop = TREE_DROP;
 let lost = false, stopBackup;
 let animationFrame;
-const settledTime = 19 - SCORE_START;
 
 
 function resize(seconds) {
@@ -8914,7 +8925,7 @@ function resize(seconds) {
   prism.resize(width,height,arc.radius);
   // setSize clears the WebGL backing store, even when animation is live.
   // ResizeObserver runs after rAF, so waiting for another tick can flash black.
-  renderFrame(motionPreference.matches ? settledTime : seconds);
+  renderFrame(motionPreference.matches ? SETTLED_SCORE : seconds);
 }
 
 // The helix itself now crosses the tree's full projected height. Hold that
@@ -8934,6 +8945,7 @@ function frameCamera(height, x, y, yaw, pitch, fov) {
 function renderFrame(seconds, now = treeClock.now()) {
   const t = SCORE_START + seconds;
   if (lost || treeClock.paused || renderer.getContext().isContextLost()) return;
+  if (motionPreference.matches) treeClock.settle(seconds);
   const treeTime = actions.time(t, now, FLIGHT_START, 14);
   treeFrame.value.w = inkHeight - 32 * (1 - ease(FIRST_GRAIN-.30,FIRST_GRAIN+.55,t));
   // Once the comet reaches the tip it traces the garland in tree space.
@@ -8967,7 +8979,7 @@ function tick(stamp) {
     return;
   }
   const now = treeClock.now(stamp);
-  const t = motionPreference.matches ? settledTime : treeClock.seconds(now);
+  const t = motionPreference.matches ? SETTLED_SCORE : treeClock.seconds(now);
   renderFrame(t, now);
   if (!motionPreference.matches || actions.replaying) animationFrame = requestAnimationFrame(nextFrame);
 }
@@ -8976,7 +8988,7 @@ function refreshMotion() {
   cancelAnimationFrame(animationFrame);
   if (lost || treeClock.paused) return;
   if (motionPreference.matches && !actions.replaying) {
-    renderFrame(settledTime);
+    renderFrame(SETTLED_SCORE);
     return;
   }
   animationFrame = requestAnimationFrame(nextFrame);
@@ -9021,7 +9033,7 @@ const restore = session.guard(() => {
   if (lost || renderer.getContext().isContextLost()) { backup(); return; }
   stopBackup?.();
   treeGesture.tree = actions;
-  treeGesture.redraw = session.guard(() => renderFrame(settledTime));
+  treeGesture.redraw = session.guard(() => renderFrame(SETTLED_SCORE));
   resize(treeClock.lastSeconds);
   if (!motionPreference.matches || actions.replaying) refreshMotion();
 });
@@ -9051,12 +9063,12 @@ session.onStop(() => {
 observer.observe(canvas);
 
 treeGesture.tree = actions;
-treeGesture.redraw = session.guard(() => renderFrame(settledTime));
+treeGesture.redraw = session.guard(() => renderFrame(SETTLED_SCORE));
 motionPreference.addEventListener('change', changeMotion);
 
 // Draw only the real first frame: the finale, garlands and bloom used to
 // be rendered four times synchronously while the landing was frozen.
-const opening = previewFinale ? settledTime : 0;
+const opening = previewFinale ? SETTLED_SCORE : 0;
 resize(opening);
 treeClock.start(opening);
 if (!motionPreference.matches) refreshMotion();

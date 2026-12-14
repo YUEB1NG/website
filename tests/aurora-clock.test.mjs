@@ -54,6 +54,31 @@ test('a standalone tree starts normally without a parent handshake',()=>{
   assert.equal(page.advance(500),.75);
 });
 
+test('restoring motion while suspended cannot replay the settled greeting',()=>{
+  const page=scene();
+  page.clock.start();
+  page.expose();
+  page.advance(100);
+  assert.equal(page.advance(750),.75);
+  assert.equal(page.clock.settle(16.75),16.75);
+  page.lifecycle('pagehide');
+  page.clock.start(); // A renderer hand-off cannot restart the static score.
+  page.lifecycle('pageshow');
+  assert.equal(page.clock.lastSeconds,16.75);
+  assert.equal(page.advance(4500),16.75);
+  assert.equal(page.advance(125),16.875);
+});
+
+test('a reduced frame before the initial handshake stays settled on exposure',()=>{
+  const page=scene();
+  page.clock.settle(16.75);
+  page.clock.start(0);
+  assert.equal(page.advance(900),16.75);
+  page.expose();
+  assert.equal(page.advance(500),16.75);
+  assert.equal(page.advance(250),17);
+});
+
 test('a held WebGL frame survives the initial observer callback and a real rotation',()=>{
   const code=html.slice(html.indexOf('const resizeScene = session.guard('),html.indexOf('const changeMotion = session.guard('));
   const canvas={clientWidth:844,clientHeight:390,width:844,height:390};
