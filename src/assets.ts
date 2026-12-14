@@ -1,4 +1,5 @@
 import fallback from './cover-fallback.json';
+import { openingCovers } from './cover-batch';
 import { CoverPicker, coverKey, type Cover } from './cover-picker';
 export const COVER_SLOTS=20+Math.floor(Math.random()*6);
 type CoverSet={images:HTMLImageElement[];songs:Cover[];updatedAt:string;birth?:number};
@@ -34,6 +35,7 @@ async function coverImage(cover:Cover):Promise<HTMLImageElement>{
 }
 
 // Prepare a small decoded queue; keep the original motion and a random 20-25 display slots per visit.
+const opening=new Set<string>();
 let coversStarted=false;
 let resolveCovers:(set:CoverSet)=>void,rejectCovers:(error:unknown)=>void;
 export const floatingCoversReady=new Promise<CoverSet>((resolve,reject)=>{resolveCovers=resolve;rejectCovers=reject;});
@@ -41,22 +43,15 @@ export function loadFloatingCovers(){
  if(coversStarted)return;coversStarted=true;
  void (async()=>{
  const used=new Set<string>(picker.uniqueCount>=picker.history.length+COVER_SLOTS?picker.history:[]);
- const take=()=>{
+ const visible=await openingCovers(COVER_SLOTS,async()=>{
    const song=picker.take(used);
-   if(song)used.add(coverKey(song));
-   return song;
- };
- const decode=async(song:Cover|undefined)=>{
    if(!song)return;
+   const key=coverKey(song),generation=epoch;
+   used.add(key);opening.add(key);
    try{return {song,image:await coverImage(song)};}
-   catch{failed.add(coverKey(song));return;}
- };
- // Keep successful artwork in its original slot. If one file is missing,
- // make one bounded pass for substitutes, never recurse through the pool.
- const slots=await Promise.all(Array.from({length:COVER_SLOTS},()=>decode(take())));
- const missing=slots.flatMap((pair,i)=>pair?[]:[i]).slice(0,6);
- await Promise.all(missing.map(async i=>{slots[i]=await decode(take());}));
- const visible=slots.filter(pair=>pair!==undefined);
+   catch{if(generation===epoch)failed.add(key);return;}
+   finally{opening.delete(key);}
+ });
  current={images:visible.map(pair=>pair.image),songs:visible.map(pair=>pair.song),updatedAt:''};
  current.songs.forEach(remember);
  fillQueue();return current;
@@ -67,7 +62,7 @@ export function setCoverOrbitMode(value:boolean){orbit=value;}
 function fillQueue(){
  if(!current?.images.length||document.hidden||motionBusy)return;
  while(ready.length+loading<16&&loading<3){
-  const song=picker.take(new Set([...current.songs.map(coverKey),...reserved,...failed]));if(!song)break;
+  const song=picker.take(new Set([...current.songs.map(coverKey),...opening,...reserved,...failed]));if(!song)break;
   const key=coverKey(song),generation=epoch;reserved.add(key);loading++;
   void coverImage(song).then(async image=>{await waitForQuiet();for(const prepare of preparers){await waitForQuiet();await prepare(image);}if(generation===epoch)ready.push({song,image});}).catch(()=>{if(generation===epoch)failed.add(key);}).finally(()=>{
    loading--;if(generation===epoch&&!ready.some(c=>coverKey(c.song)===key))reserved.delete(key);
