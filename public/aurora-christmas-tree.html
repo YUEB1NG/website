@@ -6067,6 +6067,7 @@ function startCompatibleTree(canvas) {
     const p = clamp01((t - 1.35) / 3.55);
     const release = smooth(1.1, 1.75, t);
     const fade = 1 - smooth(4.84, 5.35, t);
+    const lift = .17 * smooth(.10, .21, p) * fade;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const s of sparks) {
@@ -6080,7 +6081,8 @@ function startCompatibleTree(canvas) {
       const point = project(x, y, head.z + drift * Math.cos(orbit));
       const r = (0.5 + 0.001 * scale) * s.size;
       ctx.fillStyle = colors[s.lane % 4];
-      ctx.globalAlpha = fade * (0.12 + 0.7 * (1 - s.lag)) * (0.3 + 0.7 * release);
+      const wake = smooth(.22, .65, s.lag) * (1 - smooth(.79, .98, s.lag));
+      ctx.globalAlpha = fade * (0.12 + 0.7 * (1 - s.lag)) * (0.3 + 0.7 * release) * (1 + lift * wake);
       ctx.fillRect(point.x, point.y, r, r);
     }
     ctx.globalAlpha = fade * release;
@@ -6714,6 +6716,10 @@ const grainVertex = /* glsl */ `
                smoothstep(start-.055+pickUp,start+.11+pickUp,arrival),strand)*
             (1.-smoothstep(finish-.08,finish+.14,arrival));
       life*=mix(1.,.42,smoothstep(.20,1.5,age));
+      // Lift the faint rear knots only, leaving the leading edge, loose
+      // dust, last wisps and crown-to-branch handoff at their original gain.
+      float wake=smoothstep(.37,1.08,age)*(1.-smoothstep(1.32,1.70,age));
+      life*=1.+.17*wake*envelope*(1.-strand)*(1.-smoothstep(tip-.50,tip-.26,arrival));
     }
     life *= smoothstep(start,start+.105,uTime) *
             (1.-smoothstep(finish+.25,finish+1.4,uTime));
