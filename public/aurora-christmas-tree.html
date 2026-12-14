@@ -6813,25 +6813,9 @@ function makeSeeds() {
     ink.multiplyScalar((gleam > .985 ? 1.55 : .95) * (.76 + .46*random()));
     color.push(ink.r, ink.g, ink.b);
   }
-  // Fine threads share the existing flow map, draw call and projection.
-  // Keep them at the end so only ascent draws the extra grains.
-  const silver = new THREE.Color(0xe6eaf3);
-  const steps = count < 15000 ? 960 : 1350;
-  for (let lane=0; lane<laneCount; lane++) {
-    const strength = lane<4 ? .84 : lane>7 ? .67 : 1.;
-    for (let n=0; n<steps; n++) {
-      position.push(random()+random()-1,random()+random()-1,random());
-      group.push(lane,1.68*(n+random())/steps-.015,lane*2.4,1);
-      character.push(-1,0,0,.042+.034*random());
-      ink.copy(silver).multiplyScalar(strength*(.64+.43*random()));
-      color.push(ink.r,ink.g,ink.b);
-    }
-  }
-  const geometry=pointGeometry(position, {
+  return pointGeometry(position, {
     aGroup: [group, 4], aCharacter: [character, 4], aColor: [color, 3]
   });
-  geometry.userData.originalCount=count;
-  return geometry;
 }
 
 const grainVertex = /* glsl */ `
@@ -6857,7 +6841,6 @@ const grainVertex = /* glsl */ `
     float elapsed=uTime-start;
     float lane=aGroup.x, phase=aGroup.z, rate=aGroup.w, seed=position.z;
     bool deposited=aCharacter.x>.5;
-    bool silk=aCharacter.x<0.;
     float scatter=aCharacter.y;
     // A scout surges ahead, peels away on the outside, and falls back into
     // the same group. The phase is individual but its group carries it along.
@@ -6865,132 +6848,16 @@ const grainVertex = /* glsl */ `
     dart=pow(dart,3.);
     float meander=.037*sin(elapsed*(1.9+rate)+phase)
                  +.014*sin(elapsed*4.2+seed*15.0);
-    // Keep each rising knot close to its leader. Restore the full original
-    // spacing gradually so the tree-building strands keep their own timing.
+    // Use the original grain timing on the climb. Only trailing grains
+    // stretch; neither the leader nor the handover to the tree is delayed.
+    const float trainScale=1.10;
+    float strand=smoothstep(tip,tip+1.28,uTime);
     float climb=1.-smoothstep(tip+.02,tip+2.3,uTime);
-    float lag=(aGroup.y-meander-scatter*(.185*dart-.035))*(1.-.48*climb);
-    float wing=floor(lane*.25)-1.;
-    // Dense sections of the old wake have become brief light imprints.
-    // Pin each to the authored branch it brushed, not to the screen.
-    if (silk && aGroup.y>.385) {
-      float mark = wing<0. ? .17 : wing>0. ? .849 : .505;
-      float dt=elapsed-(tip-start)*mark;
-      float s=(aGroup.y-.385)/1.28;
-      float age=dt+.075-.044*position.y-.033*seed;
-      float life=wing<0. ? 1.09 : wing>0. ? 1.15 : 1.08;
-      if (age<0. || age>life) { gl_Position=vec4(2.,2.,2.,1.); return; }
-      float k=mark*(tip-start)/duration*999.;
-      vec3 root=readFlow(floor(k+.5),5.);
-      vec2 grain=position.xy;
-      float bloom=1.-pow(1.-smoothstep(0.,.49,age),1.6);
-      float fade=1.-smoothstep(.32,life,age);
-      float shimmer=pow(.5+.5*cos(31.*seed+age*8.),6.);
-      vec3 tint=vec3(.86,.91,1.);
-      float a=0., size=.041, weight=1.;
-      vec3 point=root;
-      if(wing<0.){
-        // Six faceted arms with pairs of tiny crystal branches.
-        float arm=floor(6.*seed), branch=fract(6.*seed);
-        float startArm=.061*(arm==0.||arm==3.?0.:mod(arm,3.));
-        a=arm*1.047198+.16+.98*age-.44*age*age;
-        float reach=s, side=0.;
-        if(branch>.36 && branch<.81) {
-          float twig=(branch>.585) ? .58 : .34;
-          reach=twig+.20*s;
-          side=sign(sin((branch-.36)*27.925))*.208*s;
-        }
-        bool crystal=branch>=.81;
-        if (crystal) {
-          a+=.48;
-          reach=.16+.61*s;
-          side=grain.x*.211*(1.-abs(2.*s-1.));
-          size=.061;
-        }
-        vec2 axis=vec2(cos(a),sin(a));
-        vec2 chip=axis*reach+vec2(-axis.y,axis.x)*side;
-        chip+=grain*(.020+.016*(1.-s));
-        float unfurl=smoothstep(0.,.208,age-.123*reach-startArm);
-        chip.x*=.73+.27*sin(1.2+2.4*age);
-        point.xy+=chip*(.05+1.12*bloom+.07*cos(arm*2.4))*unfurl;
-        point.z+=.83*chip.x*cos(1.2+2.4*age);
-        point.x-=.48*age*age;
-        point.y+=.28*age-.14*age*age;
-        point.z+=.54*(side+chip.y*.4)+.2*age;
-        weight=unfurl*(crystal ? .48+.42*shimmer : .44+.43*reach);
-        tint=mix(tint,vec3(.92,1.,1.07),reach);
-      }else if(wing==0.){
-        // Pearly globe, partly veiled by its own oblique celeste orbit.
-        vec2 p;
-        if(seed<.50) {
-          float az=6.2831853*s+age*3.1;
-          float y=2.*seed/.50-1.;
-          float radius=sqrt(max(0.,1.-y*y));
-          vec3 shell=vec3(radius*cos(az),y,radius*sin(az));
-          p=shell.xy*.61;
-          point.z+=shell.z*.535;
-          a=az+1.57;
-          weight=.45+.37*shell.z+.24*(1.-abs(shell.z));
-          size=.055;
-          shimmer*=.57;
-          tint=mix(vec3(.40,.68,.95),vec3(.94,.98,1.),smoothstep(-.3,.72,shell.y));
-        }else{
-          a=1.25+age*5.6-5.42*s;
-          float width=.036+.17*s*s;
-          float r=1.33+grain.x*width+.135*sin(2.*a+age*2.1);
-          p=vec2(r*cos(a),r*(.19+.265*age)*sin(a)+width*grain.y);
-          point.z+=r*.79*sin(a)*bloom;
-          weight=(.72+.26*sin(a))*(1.-smoothstep(.52,1.,s))*
-                 smoothstep(0.,.12,age-.24*s);
-          tint=mix(vec3(.37,.75,1.08),vec3(.97,.99,1.12),1.-s);
-          size=.054;
-        }
-        float tilt=.694-.516*age;
-        point.xy+=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*p*bloom+vec2(.68,.46)*age;
-      }else{
-        // A pair of eighth notes lifts into the bud.
-        float second=step(.5,seed), section=fract(seed*2.);
-        float x=.78*second-.34;
-        vec2 note=vec2(x,-.54+.18*second);
-        if(section<.48){
-          a=6.2831853*s;
-          vec2 head=vec2(.233*cos(a),.144*sin(a))*sqrt(section/.48);
-          note+=vec2(-.175+head.x,head.y+.32*head.x);
-        }else if(section<.78){
-          note+=vec2(.054*grain.x,1.08*s);
-          a=1.57;
-        }else{
-          note=vec2(-.34+.78*s,.54+.18*s-.15*(section-.78)/.22);
-          a=.22;
-        }
-        float lift=smoothstep(.45,.95,age+.264*grain.x-.11*seed);
-        float artist=smoothstep(.045,.345,age-.05*s);
-        float turn=.46*age-.18;
-        note=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*note;
-        point.xy+=(note+.049*grain)*artist*(1.-.18*lift);
-        point.z+=.12*grain.x;
-        point.xy+=vec2(.64*age,.55*age);
-        point=mix(point,vec3(.39*grain.x,3.87+.48*grain.y,.34*seed),lift);
-        point.xy+=sin(3.14159*lift)*vec2(-.31+.22*grain.y,.34);
-        size=.032;
-        weight=(.42+.21*shimmer)*smoothstep(.05,.30,age-.12*s)*(1.-.50*lift);
-        tint=mix(tint,vec3(1.1,.95,.84),.32*shimmer);
-      }
-      vec4 mv=modelViewMatrix*vec4(point,1.);
-      gl_Position=treeClip(mv);
-      float px=uBufferHeight*.5*projectionMatrix[1][1]/max(.001,gl_Position.w);
-      vAlpha=clamp(weight,.0,1.)*fade*(.57+.37*shimmer);
-      vColor=tint*(.86+.62*shimmer);
-      vAspect=.59+.23*seed;
-      vAngle=a;
-      gl_PointSize=clamp(px*(size+.027*shimmer),1.45*uDpr,4.5*uDpr);
-      if(vAlpha<.002) gl_Position=vec4(2.,2.,2.,1.);
-      return;
-    }
-    // Open the cloth behind the tip, then return it to the original bud.
-    float drape=1.-smoothstep(tip-.40,tip-.05,uTime);
-    if (silk) lag=aGroup.y*(.41+.59*smoothstep(tip-.30,tip+.04,uTime)+.19*drape);
+    float lag=aGroup.y-meander-scatter*(.185*dart-.035);
+    float branchLag=lag*(1.-.48*climb);
+    lag=mix(lag+(trainScale-1.)*max(0.,lag),branchLag,strand);
     float arrival=deposited ? start+aGroup.y : uTime-lag;
-    float age=deposited ? uTime-arrival : max(lag,0.);
+    float age=deposited ? (uTime-arrival)/mix(trainScale,1.,strand) : max(lag,0.);
     float travelAt=clamp((arrival-start)/duration,0.,1.);
     float index=travelAt*${(samples-1).toFixed(1)};
     float column=min(${(samples-2).toFixed(1)},floor(index));
@@ -7000,10 +6867,10 @@ const grainVertex = /* glsl */ `
     vec3 normal=readFlow(column,lane+24.);
     vec3 binormal=cross(tangent,normal);
 
-    float envelope=.34+.66*smoothstep(start-.01,start+.31,arrival);
+    float envelope=smoothstep(start-.01,start+.31,arrival);
     float onTree=smoothstep(tip-.05,tip+.55,arrival);
     float clumpWave=.5+.5*sin(arrival*4.3+phase+rate);
-    float width=mix(.207,.128,onTree)*(.72+.53*clumpWave);
+    float width=mix(mix(.19,.207,strand),.128,onTree)*(.72+.53*clumpWave);
     float roll=phase+elapsed*rate*.74+travelAt*10.5;
     float cs=cos(roll), sn=sin(roll);
     vec2 initial=mat2(cs,sn,-sn,cs)*position.xy;
@@ -7016,32 +6883,8 @@ const grainVertex = /* glsl */ `
     // Part of each clump curls into a narrow bright eddy inside the wider sand.
     float eddy=smoothstep(.74,.96,seed)*(1.-aCharacter.x);
     spread=mix(spread,.34*spread+width*.22*vec2(cos(roll),sin(roll)),eddy);
-    // Keep a glint winding through the loose shimmer of the moving ribbon.
-    spread*=1.-.7*smoothstep(.54,.86,seed)*(1.-onTree)*(1.-aCharacter.x);
-    if (silk) {
-      // The three silver bands each carry a fine turning grain.
-      float turn=phase+(arrival-start)*4.7+uTime*1.4;
-      float rollRadius=.036+.021*sin(2.7*arrival+lane*.6);
-      spread=(rollRadius*vec2(cos(turn),sin(turn))+initial*.051)
-        *smoothstep(0.,.11,travelAt)*(1.-.75*smoothstep(.79,1.,travelAt));
-    }
-    if (silk) {
-      float petal=floor(lane*.5)*1.047198+uTime*1.8;
-      float flare=sin(3.14159*clamp(aGroup.y/.385,0.,1.));
-      float rim=(.29+.12*sin(lane*2.7))*flare;
-      vec2 ribs=rim*vec2(cos(petal),sin(petal))+initial*(.062+.10*flare);
-      // A single bias-cut veil. The edge curls under the body as the
-      // local frame banks; the alternating highlights follow the fabric.
-      float t=clamp(aGroup.y/.385,0.,1.);
-      float across=1.-(1.-seed)*(1.-seed);
-      float fold=.74*sin(6.7*arrival+1.1)+2.65*t-.79;
-      vec2 axis=vec2(cos(fold),sin(fold));
-      float width=(.043+.35*smoothstep(.02,.53,t))*(1.-.76*smoothstep(.56,1.,t));
-      float side=width*(across-.67+.245*sin(7.*t+arrival*2.))+.017*position.y;
-      float pleat=.107*sin(5.3*across+5.8*t+3.4*arrival)+.033*position.x;
-      vec2 veil=axis*side+vec2(-axis.y,axis.x)*pleat;
-      spread=mix(spread,mix(ribs,veil,drape),1.-smoothstep(tip-.38,tip-.08,arrival));
-    }
+    // Rejoin the existing branch sparkle and glass clearance at the crest.
+    spread*=1.-strand*.7*smoothstep(.54,.86,seed)*(1.-onTree)*(1.-aCharacter.x);
     if (deposited){
       // Fallen grains lag behind and drift out into a widening, irregular wake.
       float drift=max(0.,age);
@@ -7052,8 +6895,8 @@ const grainVertex = /* glsl */ `
     }
     // Keep the old dust inside the ascending ribbon, releasing it back
     // to the original scatter at the crown, before the branches open.
-    float braid=1.-smoothstep(tip-.41,tip-.20,arrival);
-    if (!silk) spread*=1.-(.60+.22*drape)*braid;
+    float braid=strand*(1.-smoothstep(tip-.41,tip-.20,arrival));
+    spread*=1.-.60*braid;
     // Narrow both ends to let the tracers pass into their respective ornament.
     float landing=mix(1.,.34,smoothstep(finish-.46,finish,arrival));
     vec3 world=spine + (normal*spread.x + binormal*spread.y)*envelope*landing;
@@ -7064,22 +6907,13 @@ const grainVertex = /* glsl */ `
       world.xz=mat2(c,-.85*s,s/.85,c)*world.xz;
       world.y+=(.115-.23*travelAt)*(world.z-depth);
     }
-    if (silk) {
-      // Gather the head without flattening the original crest.
-      float turn=smoothstep(tip-.55,tip-.14,arrival);
-      float bend=wing*(.37+.115*sin(arrival*5.2+.25*lane-.11*(mod(lane,4.)-1.5)))*turn;
-      float z=world.z, c=cos(bend), sn=sin(bend);
-      world.xz=mat2(c,-.85*sn,sn/.85,c)*world.xz;
-      world.y+=(.115-.23*travelAt)*(world.z-z)-.34*bend;
-    }
-    if (silk) world+=.075*vec3(initial,seed-.5)*(1.-smoothstep(.09,.22,travelAt));
     // At the turn, carry sparks above the tangent plane before sending them
     // down to the branches. The middle rises higher than the two edges.
     float crest=smoothstep(tip-.26,tip+.03,arrival)
                  *(1.-smoothstep(tip+.03,tip+.48,arrival));
     if (crest>0.) {
       float dome=exp(-5.*dot(world.xz,world.xz));
-      world.y+=crest*(.034+.36*dome)*(.21+seed*seed+.21*initial.y);
+      world.y+=strand*crest*(.034+.36*dome)*(.21+seed*seed+.21*initial.y);
     }
     vec4 mv=modelViewMatrix*vec4(world,1.);
     gl_Position=treeClip(mv);
@@ -7089,7 +6923,8 @@ const grainVertex = /* glsl */ `
       life=smoothstep(0.,.07,age)*(1.-smoothstep(.12,aCharacter.z,age))*.63;
     }else{
       float pickUp=.042*sin(lane*2.53+seed);
-      life=smoothstep(start-.055+pickUp,start+.11+pickUp,arrival)*
+      life=mix(smoothstep(start-.06,start+.18,arrival),
+               smoothstep(start-.055+pickUp,start+.11+pickUp,arrival),strand)*
             (1.-smoothstep(finish-.08,finish+.14,arrival));
       life*=mix(1.,.42,smoothstep(.20,1.5,age));
     }
@@ -7100,10 +6935,11 @@ const grainVertex = /* glsl */ `
     vec2 fromGlass=(gl_Position.xy/gl_Position.w+vec2(0.,1.))*.5*uPrism.xy;
     float clearance=length(fromGlass)-uPrism.z;
     float edge=smoothstep(.04,.31,clearance/max(uPrism.z,1.));
-    float airborne=1.-smoothstep(tip-.05,tip+.58,arrival);
+    float airborne=strand*(1.-smoothstep(tip-.05,tip+.58,arrival));
+    life*=mix(edge,1.,smoothstep(.03,.19,travelAt));
     life*=mix(1.,edge*(1.-smoothstep(.59,1.02,age)),airborne);
     // Subtle occlusion on the far turn; no touch to the descending garland.
-    life*=1.-.18*climb+airborne*clamp(spine.z*.31,-.25,.25);
+    life*=1.-.18*strand*climb+airborne*clamp(spine.z*.31,-.25,.25);
     float facet=.83+.17*sin(elapsed*(2.3+rate)+phase+seed*21.);
     float head=1.-smoothstep(-.04,.22,age);
     float catchLight=pow(.5+.5*cos(elapsed*4.8+phase*1.4+seed*6.),12.)*eddy;
@@ -7119,31 +6955,6 @@ const grainVertex = /* glsl */ `
     float diameter=pixelScale*aCharacter.w*(deposited?.75:1.)*(1.+.34*catchLight);
     diameter*=1.+.32*airborne;
     gl_PointSize=clamp(diameter,(1.08+.28*airborne)*uDpr,6.7*uDpr);
-    if (silk) {
-      float bead=pow(.5+.5*cos(27.*seed+uTime*6.+lane),12.);
-      float sheen=.67+.33*cos(3.4*arrival+lane*1.7);
-      float fade=smoothstep(start,start+.16,arrival)*(1.-smoothstep(.15,.39,aGroup.y));
-      fade*=1.-smoothstep(tip-.075,tip+.34,arrival);
-      fade*=1.-smoothstep(tip+.26,tip+1.37,uTime);
-      float depth=1.+clamp(spine.z*.33,-.32,.32);
-      vColor=aColor*(.84+.44*sheen+.98*bead);
-      vAlpha=fade*edge*depth*(.265+.18*sheen+.14*bead)*(1.-.56*smoothstep(.69,1.,travelAt));
-      float glint=pow(.5+.5*cos(9.4*seed+6.*aGroup.y/.385+3.4*arrival),3.);
-      vAlpha*=1.+drape*(-.71+.27*glint-.19*smoothstep(.12,.74,seed));
-      vAngle=atan(tView.y,tView.x);
-      float lead=(1.-abs(wing))*(1.-smoothstep(tip-.58,tip-.24,arrival));
-      vAspect=.37+.14*seed+.08*lead;
-      gl_PointSize=clamp(pixelScale*((.96+.21*drape)*aCharacter.w+.012*bead),1.69*uDpr,4.8*uDpr);
-    }
-    // Catch the veil behind the small globe as its ring appears.
-    float transit=elapsed-.505*(tip-start);
-    if(transit>0. && transit<.88) {
-      float k=.505*(tip-start)/duration*999.;
-      vec2 centre=readFlow(floor(k+.5),5.).xy+vec2(.68,.46)*(transit+.06);
-      float orbit=smoothstep(.018,.154,transit)*(1.-smoothstep(.63,.88,transit));
-      float gap=length(world.xy-centre);
-      vAlpha*=1.-.95*orbit*(1.-smoothstep(.55,1.07,gap));
-    }
     if(vAlpha<.002) gl_Position=vec4(2.,2.,2.,1.);
   }`;
 
@@ -7175,154 +6986,6 @@ function createComet(scene, prismSize) {
     transparent: true, depthWrite: false, depthTest: false,
     blending: THREE.NormalBlending,
   });
-  // The tip pulls a single sheet through the existing flight. Coordinates
-  // stay attached to the path while a travelling fold lifts the trailing hem.
-  const cloth = new THREE.ShaderMaterial({
-    uniforms, transparent: true, depthWrite: false, depthTest: false,
-    side: THREE.DoubleSide, forceSinglePass: true,
-    blending: THREE.AdditiveBlending,
-    vertexShader: /* glsl */ `
-      ${treeProjection}
-      uniform sampler2D uFlow;
-      uniform float uTime, uLaunchTurn;
-      varying vec4 vCloth;
-      varying vec2 vWeight, vWeave;
-      varying float vDrift;
-      vec3 flow(float x) {
-        return texture2D(uFlow,vec2((x+.5)/${samples.toFixed(1)},5.5/36.)).xyz;
-      }
-      // Smoothly sampled wind pockets move with cloth, not screen pixels.
-      float draft(float q) {
-        vec2 cell=floor(q)+vec2(0.,1.);
-        vec2 r=fract((cell+17.)*vec2(.1031));
-        r*=r+33.33;
-        r=2.*fract(r*(r+3.41))-1.;
-        return mix(r.x,r.y,smoothstep(0.,1.,fract(q)));
-      }
-      void main() {
-        float t=uTime-${FLIGHT_START.toFixed(2)};
-        float flight=${(FLIGHT_END-FLIGHT_START).toFixed(2)};
-        float along=uv.x*flight;
-        float age=t-along;
-        float u=clamp(age/2.36,0.,1.);
-        float v=2.*uv.y-1.;
-        float index=along/${travel.toFixed(3)}*${(samples-1).toFixed(1)};
-        vec3 p=mix(flow(floor(index)),flow(floor(index)+1.),fract(index));
-        if(uLaunchTurn!=0.){
-          float a=uLaunchTurn*(1.-smoothstep(0.,.155,along/${travel.toFixed(3)}));
-          float z=p.z;
-          p.xz=mat2(cos(a),-.85*sin(a),sin(a)/.85,cos(a))*p.xz;
-          p.y+=(.115-.23*along/${travel.toFixed(3)})*(p.z-z);
-        }
-        vec3 outwards=normalize(vec3(p.x,.001,p.z));
-        float breadth=.024+.65*pow(u,.64)+.082*sin(3.14*u)*sin(7.8*along-3.4*t);
-        float billow=sin(3.61*along-2.8*t+2.2*u)+.46*sin(6.3*along-1.65*t);
-        float twist=1.45*billow+.84*sin(3.1*along+2.2*t);
-        float crease=4.8*v+4.4*along-3.1*t+1.4*cos(2.9*along+v);
-        float radial=v*sin(twist)+.34*billow+.19*cos(crease)+.39*v*v;
-        float lift=v*(.70+.45*cos(twist))+.35*billow+.124*sin(crease);
-        float gust=u*u*(.38+.5*v)*sin(4.8*along+1.96*t+v);
-        // A returning fold presents only a sliver to the eye; let the
-        // lobes open on the broadside, never a square end in silhouette.
-        float turn=1.-.22*smoothstep(.63,1.,abs(outwards.x));
-        float swell=.49*sin(along*7.81+1.8*t)+.51*cos(13.7*along-1.3*t+.57*v);
-        float loose=smoothstep(.13,.58,age);
-        breadth*=mix(1.,turn*(1.26+.32*swell),loose);
-        p+=breadth*(radial*outwards+vec3(.13*sin(crease)+gust,lift+.51*gust,.06*cos(crease)));
-        // The leading tip stays pinned. The hem lags the wind by a
-        // different amount on each side as folds travel across the bias.
-        float wake=smoothstep(.48,.72,t/flight)*smoothstep(.63,.93,u);
-        float fringeWave=v*v*(.17*sin(13.*along-1.31*t+v)+.11*cos(6.36*along+2.1*t-2.4*v));
-        float crosswind=draft(2.62*along-.98*t+.53*v);
-        float edgeWind=draft(6.1*along-1.21*t+v*.42+11.7);
-        float tilt=draft(2.2*along-2.34*t+14.7);
-        float lip=(.46+.54*v)*v*v;
-        float furl=loose*(.28*crosswind+.17*edgeWind+.16*lip*tilt);
-        vec3 shear=vec3(.19*tilt+.26*edgeWind,.38*tilt-.27*edgeWind,.44*crosswind);
-        p+=loose*breadth*shear+loose*vec3(.34*fringeWave,fringeWave,.4*fringeWave);
-        p+=furl*(outwards+vec3(.31,.45,.17));
-        crease+=loose*(1.74*crosswind+1.3*tilt+1.3*edgeWind*v);
-        // Diffusion travels out along the oldest third only, opening a
-        // shallow rolling lip without flattening the other turns.
-        float peel=.5+.5*crosswind;
-        p+=wake*((.75+.36*peel+.14*lip)*outwards+
-                 vec3(.28*edgeWind,.19*v*turn-.19+.19*sin(crease),.26*tilt));
-        vDrift=wake;
-        p.y+=wake*(.18*crosswind-.15*abs(v)*v+.16*cos(3.1*v+crease));
-        gl_Position=treeClip(modelViewMatrix*vec4(p,1.));
-        float tail=smoothstep(-.012,.034,age)*(1.-smoothstep(1.64+.10*v-.14*v*v,2.36+.06*v-.24*v*v,age));
-        float fade=smoothstep(.018,.16,along)*(1.-smoothstep(flight-.22,flight,along));
-        fade*=1.-smoothstep(flight-.02,flight+1.18,t+.26*u);
-        float rim=smoothstep(5.,34.,inkGap(gl_Position));
-        float margin=1.-abs(gl_Position.x/gl_Position.w);
-        rim*=mix(1.,smoothstep(.016,.19,margin),smoothstep(.19,.58,u));
-        vCloth=vec4(age,v,crease,p.z);
-        vec2 ice=flow(floor(.17*flight/${travel.toFixed(3)}*${(samples-1).toFixed(1)}+.5)).xy;
-        float frost=smoothstep(.54,.71,t)*(1.-smoothstep(1.10,1.49,t));
-        fade*=1.-.78*frost*(1.-smoothstep(.69,1.49,length(p.xy-ice)));
-        vec2 globe=flow(floor(.505*flight/${travel.toFixed(3)}*${(samples-1).toFixed(1)}+.5)).xy;
-        float orbit=smoothstep(1.57,1.75,t)*(1.-smoothstep(2.15,2.52,t));
-        fade*=1.-.90*orbit*(1.-smoothstep(.49,1.28,length(p.xy-globe-vec2(.68,.46)*(t-1.45))));
-        vWeight=vec2(tail*fade*rim,twist);
-        vWeave=vec2(along,v);
-      }`,
-    fragmentShader: /* glsl */ `
-      varying vec4 vCloth;
-      varying vec2 vWeight;
-      varying vec2 vWeave;
-      varying float vDrift;
-      void main() {
-        if(vWeight.x<.001) discard;
-        float age=max(vCloth.x,0.), v=vCloth.y, crease=vCloth.z;
-        // Light lifts and falls along both selvages. Even side-on, the
-        // fabric dissolves before reaching a straight geometry boundary.
-        float rippleA=sin(8.7*vWeave.x+1.42*age+.64*sin(crease));
-        float rippleB=cos(15.4*vWeave.x-1.15*age-.29*crease);
-        float seam=v+.14*rippleA+.11*rippleB;
-        float edge=(1.-smoothstep(.31,.98+.075*rippleB,abs(seam)))*
-                   (1.-smoothstep(.67,1.,abs(v)));
-        float free=smoothstep(.13,.58,age);
-        edge=mix(1.-smoothstep(.87,1.,abs(v)),edge,free);
-        float facing=.5+.5*sin(vWeight.y+crease*.37);
-        float glint=pow(.5+.5*sin(crease+.35*sin(8.*v+age)),9.);
-        float rim=mix(pow(abs(v),8.),pow(min(abs(seam),1.),4.),free)*(.54+.46*sin(3.*age+v*1.4+crease*.36));
-        vec2 stitch=vec2(vWeave.x*450.,v*15.);
-        stitch.y+=fract(floor(stitch.x)*.6180339);
-        vec2 block=floor(stitch);
-        float h=fract(sin(dot(block,vec2(63.85,213.12)))*4003.72);
-        vec2 jitter=.35*(fract(h*vec2(101.89,516.52))-.5);
-        float grains=smoothstep(.72,.995,h)*(1.-smoothstep(.055,.365,length(fract(stitch)-.5+jitter)));
-        float flicker=.62+.38*cos(12.*age+393.2*h);
-        float floss=pow(.5+.5*sin(v*55.+crease+3.*sin(age*5.7+v)),7.);
-        float light=mix(.078+.18*glint+.30*rim+.046*floss,
-                        .125+.236*glint+.25*rim+.047*floss,free)+
-                    grains*(.74+.66*glint+.88*rim)*flicker+.46*exp(-3.3*age);
-        float depth=.79+.21*clamp(vCloth.w,-1.,1.);
-        float energy=light*(.67+.50*facing)*depth*(1.-.19*age);
-        // Threads near the far hem turn to drifting cold embers. They
-        // share the mesh's own fade and remain attached to the moving lip.
-        if(vDrift>0.) {
-          float ripple=.5+.5*sin(crease+v*5.7);
-          float fringe=smoothstep(.23+.22*ripple,1.,abs(v));
-          edge*=1.-.48*smoothstep(.06,.86,vDrift)*fringe;
-          energy*=1.-vDrift*(.37+.22*ripple);
-          vec2 fleck=vWeave*vec2(186.,13.);
-          fleck.y+=.65*sin(fleck.x*.095)+fract(floor(fleck.x)*.75487);
-          vec2 tile=floor(fleck);
-          float phase=fract(sin(dot(tile,vec2(31.92,17.6)))*6172.73);
-          vec2 off=fract(fleck)-.5+.31*(fract(phase*vec2(12.7,8.3))-.5);
-          off.y+=.14*vDrift;
-          float pearl=1.-smoothstep(.02,.29,length(off*vec2(.96,.91)));
-          energy+=1.04*vDrift*smoothstep(.904,.991,phase)*pearl*(1.-.17*vDrift);
-        }
-        vec3 silver=mix(vec3(.60,.79,1.04),vec3(.96,.98,1.),facing);
-        gl_FragColor=vec4(silver,edge*energy*vWeight.x);
-      }`,
-  });
-  const train = new THREE.Mesh(new THREE.PlaneGeometry(1,1,246,18),cloth);
-  train.name='Flight veil'; train.renderOrder=5.9;
-  train.frustumCulled=false; train.visible=false;
-  scene.add(train);
   const grains = particleCloud(makeSeeds(), material, 6);
   trackBufferHeight(grains, uniforms.uBufferHeight);
   grains.visible = false;
@@ -7331,10 +6994,7 @@ function createComet(scene, prismSize) {
     uniforms.uTime.value = time;
     uniforms.uDpr.value = pixelRatio;
     uniforms.uLaunchTurn.value = treeState.launchTurn;
-    train.visible = time >= FLIGHT_START && time < FLIGHT_END + 1.18;
     grains.visible = time >= FLIGHT_START && time < ROUTE_END + 1.4;
-    const geometry=grains.geometry;
-    geometry.setDrawRange(0,time<FLIGHT_END+1.37 ? Infinity : geometry.userData.originalCount);
   }};
 }
 
