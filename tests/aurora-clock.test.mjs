@@ -60,16 +60,16 @@ test('a held WebGL frame survives the initial observer callback and a real rotat
   const size={x:844,y:390};
   const events=[];
   let ratio=1;
-  const treeClock={paused:false,waiting:true};
+  const page=scene();
+  const treeClock=page.clock;
+  treeClock.start();
   const resize=runInNewContext(code+'\n;resizeScene',{
     canvas,treeClock,treeFrame:{value:size},lost:false,
     renderer:{getPixelRatio:()=>ratio},session:{guard:fn=>fn},
-    opening:0,motionPreference:{matches:false},
-    renderFrame:t=>events.push(t),
-    resize(){
+    resize(seconds){
       size.x=canvas.clientWidth;size.y=canvas.clientHeight;
       canvas.width=Math.floor(size.x*ratio);canvas.height=Math.floor(size.y*ratio);
-      events.push('resize');
+      events.push('resize',seconds);
     }
   });
   resize();
@@ -80,8 +80,15 @@ test('a held WebGL frame survives the initial observer callback and a real rotat
   ratio=1.6;
   resize();resize();
   assert.deepEqual(events,['resize',0,'resize',0]);
-  treeClock.waiting=false;
+  page.expose();
+  assert.equal(treeClock.waiting,false);
   canvas.clientHeight=780;
   resize();
-  assert.deepEqual(events,['resize',0,'resize',0,'resize']);
+  assert.deepEqual(events,['resize',0,'resize',0,'resize',0]);
+  // Repainting at exposure must not have started the animation early.
+  assert.equal(page.advance(900),0);
+  assert.equal(page.advance(700),.7);
+  canvas.clientHeight=792;
+  resize();resize();
+  assert.deepEqual(events.slice(6),['resize',.7]);
 });

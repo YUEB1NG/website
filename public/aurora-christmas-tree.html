@@ -4605,7 +4605,7 @@ void main() {
 const treeClock = (() => {
   let hiddenAt = document.hidden ? performance.now() : null;
   const host = window.frameElement;
-  let skipped = 0, epoch, initial;
+  let skipped = 0, epoch, initial, lastSeconds;
   function waiting() { return epoch === undefined && host?.hasAttribute('data-hold-score'); }
   const watchers = new Set();
   function now(stamp = performance.now()) { return (hiddenAt ?? stamp) - skipped; }
@@ -4628,6 +4628,9 @@ const treeClock = (() => {
   return {
     now, get paused() { return hiddenAt !== null; },
     get waiting() { return waiting(); },
+    // A resize can land between parent exposure and the next animation
+    // frame. Repaint what was shown without starting or advancing the score.
+    get lastSeconds() { return lastSeconds ?? initial / 1000; },
     start(offset = 0) {
       initial ??= offset * 1000;
       if (!waiting()) epoch ??= now() - initial;
@@ -4637,7 +4640,8 @@ const treeClock = (() => {
       // Anchor the timeline to the first frame the parent actually shows.
       if (waiting()) return initial / 1000;
       epoch ??= ms - initial;
-      return Math.max(0, ms - epoch) / 1000;
+      lastSeconds = Math.max(0, ms - epoch) / 1000;
+      return lastSeconds;
     },
     watch(pause, resume) {
       const handler = {pause, resume};
@@ -8870,7 +8874,7 @@ let animationFrame;
 const settledTime = 19 - SCORE_START;
 
 
-function resize() {
+function resize(seconds) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (lost || treeClock.paused || !width || !height) return;
@@ -8908,7 +8912,9 @@ function resize() {
   composer.setSize(width, height);
   prismSize.value.set(width,height,arc.radius);
   prism.resize(width,height,arc.radius);
-  if (motionPreference.matches) renderFrame(settledTime);
+  // setSize clears the WebGL backing store, even when animation is live.
+  // ResizeObserver runs after rAF, so waiting for another tick can flash black.
+  renderFrame(motionPreference.matches ? settledTime : seconds);
 }
 
 // The helix itself now crosses the tree's full projected height. Hold that
@@ -8984,9 +8990,7 @@ const resizeScene = session.guard(() => {
   if (lost || treeClock.paused || !w || !h ||
       (w === treeFrame.value.x && h === treeFrame.value.y &&
        canvas.width === Math.floor(w*dpr) && canvas.height === Math.floor(h*dpr))) return;
-  resize();
-  // A true rotation during hand-off must replace the held image, too.
-  if (treeClock.waiting && !motionPreference.matches) renderFrame(opening);
+  resize(treeClock.lastSeconds);
 });
 const changeMotion = session.guard(refreshMotion);
 
@@ -9018,7 +9022,7 @@ const restore = session.guard(() => {
   stopBackup?.();
   treeGesture.tree = actions;
   treeGesture.redraw = session.guard(() => renderFrame(settledTime));
-  resize();
+  resize(treeClock.lastSeconds);
   if (!motionPreference.matches || actions.replaying) refreshMotion();
 });
 const onLoss = session.guard(event => {
@@ -9050,11 +9054,10 @@ treeGesture.tree = actions;
 treeGesture.redraw = session.guard(() => renderFrame(settledTime));
 motionPreference.addEventListener('change', changeMotion);
 
-resize();
 // Draw only the real first frame: the finale, garlands and bloom used to
 // be rendered four times synchronously while the landing was frozen.
 const opening = previewFinale ? settledTime : 0;
-if (!motionPreference.matches) renderFrame(opening);
+resize(opening);
 treeClock.start(opening);
 if (!motionPreference.matches) refreshMotion();
 }
