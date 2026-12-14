@@ -27,6 +27,7 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
 
   function finish(){
     clearTimer();
+    dialog.removeAttribute('data-horizon');
     dialog.removeAttribute('aria-busy');
     status.textContent='';
     frame?.remove();
@@ -67,6 +68,7 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
     clearTimer();
     status.classList.remove('sr-only');
     status.textContent='暂时无法显示圣诞树，即将返回。';
+    dialog.removeAttribute('data-horizon');
     dialog.removeAttribute('aria-busy');
     frame?.remove();
     frame=undefined;
@@ -115,6 +117,9 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
     if(!frame||leaving||!frame.hasAttribute('data-approaching'))return;
     frame.removeAttribute('data-approaching');
     if(painted){reveal();return;}
+    // Illuminate only the settled glass, never the moving globe. CSS delays
+    // the light alone. A ready frame always takes over immediately.
+    dialog.setAttribute('data-horizon','');
     const child=frame;
     let remaining=15_000,deadline=0,running=false,grace=false;
     const waiting=()=>frame===child&&!leaving&&!child.classList.contains('ready');
@@ -148,6 +153,7 @@ export function bindAurora(canOpen:(restoring:boolean)=>boolean, travel:(away:bo
   function reveal(){
     if(!frame||frame.hasAttribute('data-approaching')||frame.classList.contains('ready'))return;
     clearTimer();
+    dialog.removeAttribute('data-horizon');
     dialog.removeAttribute('aria-busy');
     status.textContent='';
     frame.removeAttribute('tabindex');

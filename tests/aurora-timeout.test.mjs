@@ -46,11 +46,13 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
     trigger.dispatchEvent(new Event('click'));
     assert.equal(dialog.child.src,'/aurora-christmas-tree.html');
     assert.ok(dialog.child.hasAttribute('data-approaching'));
+    assert.ok(!dialog.hasAttribute('data-horizon'));
     assert.ok(dialog.child.hasAttribute('data-hold-score'));
     assert.equal(tasks.size,0);
     assert.ok(status.classList.contains('sr-only'));
     tree.dock();tree.dock();
     assert.ok(!dialog.child.hasAttribute('data-approaching'));
+    assert.ok(dialog.hasAttribute('data-horizon'));
     assert.ok(dialog.child.hasAttribute('data-hold-score'));
     assert.equal(tasks.size,1);assert.equal(tasks.get(id).ms,15000);
     return dialog.child;
@@ -82,11 +84,15 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
   const fast=dialog.child;
   send(fast,'ready');assert.ok(!fast.classList.contains('ready'));
   tree.dock();assert.ok(fast.classList.contains('ready'));assert.equal(tasks.size,0);
+  assert.ok(!dialog.hasAttribute('data-horizon'));
   send(fast,'close');run(60);
   trigger.dispatchEvent(new Event('click'));
   window.dispatchEvent(new Event('popstate'));
   assert.equal(tasks.size,0);assert.ok(!dialog.child);assert.ok(!dialog.hasAttribute('aria-busy'));
   tree.dock();send(fast,'ready');assert.ok(!dialog.child);
+  // A cancelled slow visit cannot flash its light on the next entrance.
+  open();window.dispatchEvent(new Event('popstate'));
+  assert.ok(!dialog.hasAttribute('data-horizon'));assert.equal(tasks.size,0);
   // App switching during startup preserves the outstanding budget; a
   // pageshow notification received while hidden cannot start a second timer.
   const loading=open();
@@ -102,12 +108,14 @@ test('the tree watchdog gives a blocked event queue one bounded grace period',t=
   window.dispatchEvent(new Event('pageshow'));
   assert.equal(tasks.size,1);assert.equal(tasks.get(id).ms,11000);
   send(loading,'ready');assert.equal(tasks.size,0);
+  assert.ok(!dialog.hasAttribute('data-horizon'));
   assert.ok(!loading.hasAttribute('data-hold-score'));
   send(loading,'close');run(60);
 
   // Normal and slightly late loads still time out in a single step.
   for(const lag of [0,850]){
-    open();run(15000,lag);assert.equal(dialog.child,null);run(1800);
+    open();run(15000,lag);assert.equal(dialog.child,null);
+    assert.ok(!dialog.hasAttribute('data-horizon'));run(1800);
   }
   const child=open();run(15000,2550);
   assert.equal(tasks.get(id).ms,2500);assert.equal(dialog.child,child);

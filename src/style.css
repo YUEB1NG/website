@@ -129,46 +129,51 @@ html[data-opening=true] .loading-hint{color:#fff;background:var(--blue);padding:
 #aurora-dialog::backdrop{background:transparent}
 #aurora-dialog[open]{display:block;z-index:31}
 #aurora-dialog [role=status]:not(.sr-only){position:absolute;top:50%;width:100%;margin:0;text-align:center;font-size:16px}
-/* The same pale dust that lifts from the root. Only these three tiny
-   transform layers move while the GPU is busy; the glass stays untouched. */
+/* Only a slow load catches one glint on the existing glass. Its centre
+   follows scenePose's rim in either orientation, including mid-wait turns. */
 #aurora-drift{
-  position:absolute;left:50%;top:64%;top:min(65%,calc(100% - min(200px,46.5vw,26.5dvh) - 48px));
-  opacity:0;pointer-events:none;transition:opacity .24s ease-out
+  --rim:min(200px,46.5vw,26.5vh);
+  position:absolute;z-index:1;left:50%;bottom:0;height:var(--rim);width:calc(2 * var(--rim));
+  margin-left:calc(-1 * var(--rim));transform-origin:50% 100%;pointer-events:none;
+  opacity:0;transition:opacity .26s ease-in
 }
-@media(orientation:landscape){#aurora-drift{top:60%}}
-#aurora-dialog[aria-busy] #aurora-drift{opacity:1}
-#aurora-drift i{
-  position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:#f3ffff;
-  box-shadow:0 0 4px 1px #b2e5ffbb,0 0 12px 3px #95d6ff48,
-    -5px 3px 0 -.6px #c6eeffe8,-9px -3px 0 -.9px #fff2d7d9,-14px 5px 1px -.45px #a7ceefad,
-    -18px -1px 0 -.8px #d6e4e0ba,6px -6px 0 -.55px #e5c390bb
+@supports(height:1dvh){#aurora-drift{--rim:min(200px,46.5vw,26.5dvh)}}
+#aurora-drift::before{
+  content:"";position:absolute;inset:-1px -1px calc(-100% - 1px);
+  background:conic-gradient(from -26deg,transparent,#ffd7a535 11deg,#fff0ce9a 20deg,#fffbea 26deg,#f8fff994 32deg,#c2f6ff28 38deg,transparent 46deg);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 5px),#0003 calc(100% - 2.4px),black calc(100% - 1px),transparent);
+  mask:radial-gradient(closest-side,transparent calc(100% - 5px),#0003 calc(100% - 2.4px),black calc(100% - 1px),transparent)
 }
-#aurora-drift i:nth-child(2){left:-8px;top:-5px;background:#ffe4bc;animation-delay:-.46s}
-#aurora-drift i:nth-child(3){left:7px;top:7px;background:#aad9df;animation-delay:-.94s}
+#aurora-drift::after{
+  content:"";position:absolute;left:50%;top:0;transform:translate(-50%,-50%);width:74px;height:45px;
+  background:
+    radial-gradient(ellipse 2.2px 1.8px,#fff 25%,transparent),
+    radial-gradient(ellipse 1.2px 14px,#fff7d9ae,transparent),
+    radial-gradient(ellipse 32px 1.4px,#fff9df,transparent),
+    radial-gradient(ellipse 10px 9px,#fff7d868,transparent),
+    radial-gradient(ellipse 28px 17px,#ffcc802c,transparent)
+}
+/* The frame itself never waits for this reflection. */
+#aurora-dialog[data-horizon] #aurora-drift{opacity:1;transition:opacity .4s .22s ease-out}
+@media(prefers-reduced-motion:reduce){
+  #aurora-dialog[data-horizon] #aurora-drift{opacity:.43;transition-delay:.5s!important}
+}
 @media(prefers-reduced-motion:no-preference){
-  #aurora-dialog[open] #aurora-drift{animation:aurora-arrive .22s .26s ease-in backwards}
-  #aurora-dialog[open] #aurora-drift i{
-    animation-name:aurora-rise;animation-duration:1.44s;animation-timing-function:linear;animation-iteration-count:infinite;
-    animation-play-state:paused
-  }
-  #aurora-drift i::before{
-    content:"";position:absolute;right:1px;top:.5px;width:23px;height:2px;
-    background:linear-gradient(90deg,transparent,#bde5fb38 45%,#e6f9ffb8);
-    border-radius:85% 15% 15% 85%
-  }
-  /* Freeze at the exact last positions under the incoming first frame. */
-  #aurora-dialog[aria-busy] #aurora-drift i{animation-play-state:running}
+  /* One specular reflection across both renderers. Keep the same animation
+     clock at ready; only its envelope changes, after the new sky is visible.
+     The finite repeats cover even a late response plus watchdog grace. */
+  #aurora-dialog[open] #aurora-drift{animation:rim-catch 3.45s .22s ease-in-out 6 alternate both paused}
+  #aurora-dialog[open] #aurora-drift::after{animation:rim-glint 3.45s .22s ease-in-out 6 alternate both paused}
+  #aurora-dialog[open] #aurora-drift::before{animation:rim-reflect 3.45s .22s ease-in-out 6 alternate both paused}
+  #aurora-dialog:is([data-horizon],[open]:not([aria-busy])) #aurora-drift,
+  #aurora-dialog:is([data-horizon],[open]:not([aria-busy])) #aurora-drift::before,
+  #aurora-dialog:is([data-horizon],[open]:not([aria-busy])) #aurora-drift::after{animation-play-state:running}
+  #aurora-dialog[open]:not([aria-busy]) #aurora-drift{transition:opacity 2.1s 1.45s ease-in-out}
 }
-@keyframes aurora-arrive{from{opacity:0}}
-@keyframes aurora-rise{
-  0%{transform:translate3d(-8px,35px,0) rotate(-142deg) scale(.4);opacity:0}
-  18%{transform:translate3d(-22px,24px,0) rotate(-112deg) scale(.62);opacity:.5}
-  25%{transform:translate3d(-23px,18px,0) rotate(-68deg) scale(.74);opacity:.7}
-  36%{transform:translate3d(-16px,10px,0) rotate(-32deg) scale(.9);opacity:.9}
-  57%{transform:translate3d(3px,-1px,0) rotate(-26deg) scale(1.12);opacity:1}
-  73%{transform:translate3d(19px,-10px,0) rotate(-42deg) scale(.9);opacity:.76}
-  85%{transform:translate3d(23px,-23px,0) rotate(-92deg) scale(.68);opacity:.43}
-  100%{transform:translate3d(13px,-39px,0) rotate(-138deg) scale(.4);opacity:0}
-}
+@keyframes rim-catch{from{transform:rotate(-17deg)}to{transform:rotate(18deg)}}
+@keyframes rim-glint{0%{opacity:.54}24%{opacity:1}59%{opacity:.68}85%{opacity:.94}100%{opacity:.77}}
+@keyframes rim-reflect{0%{opacity:.48}30%{opacity:.86}68%{opacity:.55}100%{opacity:.72}}
 #aurora-frame{background:#000;color-scheme:dark;position:absolute;inset:0;width:100%;height:100%;border:0;outline:none;pointer-events:none;opacity:0;transition:opacity .18s var(--settle)}
-#aurora-frame.ready{opacity:1;pointer-events:auto;transition-duration:.24s}
+/* Both skies are black, but their individual stars occupy different pixels.
+   Dissolve during the incoming dust, without delaying input or its clock. */
+#aurora-frame.ready{opacity:1;pointer-events:auto;transition:opacity 1.65s cubic-bezier(.35,.05,.55,1)}
