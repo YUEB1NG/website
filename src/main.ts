@@ -218,7 +218,9 @@ function cancelSceneGesture(){
   vx=vy=0;
   if(reduced){x=targetX;y=targetY;}
 }
+let touchSequence=false;
 app.addEventListener('pointerdown',e=>{
+  touchSequence=e.pointerType==='touch';
   if(!e.isPrimary){cancelSceneGesture();return;}
   if(blueprint.active||e.button!==0||pointer!==null)return;
   const el=e.target as HTMLElement;cancelTap();
@@ -254,6 +256,11 @@ function endDrag(e:PointerEvent){
 orb.addEventListener('contextmenu',e=>e.preventDefault());
 app.addEventListener('dblclick',e=>{
   e.preventDefault();const el=e.target as HTMLElement;
+  // Touch pairs are already resolved on pointerup. A browser can synthesize
+  // a dblclick across Start and the newly revealed orb, cancelling its return.
+  // Track the pointer too for browsers without sourceCapabilities.
+  const source=(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities;
+  if(source?.firesTouchEvents??touchSequence)return;
   if(active&&e instanceof MouseEvent&&(!el.closest('a,button')||el===orb))doubleSceneTap(e.clientX,e.clientY);
 });
 document.addEventListener('touchend',e=>{
