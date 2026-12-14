@@ -6719,7 +6719,7 @@ const grainVertex = /* glsl */ `
       // Lift the faint rear knots only, leaving the leading edge, loose
       // dust, last wisps and crown-to-branch handoff at their original gain.
       float wake=smoothstep(.37,1.08,age)*(1.-smoothstep(1.32,1.70,age));
-      life*=1.+.17*wake*envelope*(1.-strand)*(1.-smoothstep(tip-.50,tip-.26,arrival));
+      life*=1.+.26*wake*envelope*(1.-strand)*(1.-smoothstep(tip-.50,tip-.26,arrival));
     }
     life *= smoothstep(start,start+.105,uTime) *
             (1.-smoothstep(finish+.25,finish+1.4,uTime));
