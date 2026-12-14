@@ -31,8 +31,8 @@ export function prismPose(height:number,y:number,inner=50){
 // edge (including its 1.5px antialias fringe) must fit inside the smaller
 // globe before any of the globe becomes visible. Both follow spring travel;
 // no extra timer, scale animation or change to the input/caption geometry.
-export function domeReveal(progress:number,radius:number,scale:number){
-  const start=40/150, reveal=.43;
+export function domeReveal(progress:number,radius:number,scale:number,turn=0){
+  const start=Math.max(40/150,turn), reveal=.43+(start-40/150);
   const ease=(t:number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
   const fold=ease((progress-start)/(reveal-start));
   return {

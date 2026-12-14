@@ -72,3 +72,16 @@ test('the returning prism tucks its antialiased edge inside the globe before the
     }
   }
 });
+
+test('reversing on first contact preserves the current glass radius before folding',()=>{
+  const height=640,y=519,radius=136.09;
+  const {progress,mix}=prismPose(height,y);
+  assert.ok(y+radius>=height && mix>0 && mix<.02);
+  close(domeReveal(progress,radius,.9,progress).glassRadius,radius);
+  close(domeReveal(progress-.01,radius,.9,progress).surfaceMix,0);
+  for(let i=0;i<=100;i++){
+    const p=progress+(1-progress)*i/100;
+    const pose=domeReveal(p,radius,.9,progress);
+    if(pose.surfaceMix>0)assert.ok(pose.glassRadius+1.5<=radius*.9);
+  }
+});

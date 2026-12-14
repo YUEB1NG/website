@@ -44,7 +44,8 @@ let width=Math.max(1,innerWidth),height=Math.max(1,innerHeight),x=width/2,y=heig
 let last=performance.now(),elapsed=0,wordStarted=0,downX=0,downY=0,fromX=0,fromY=0,moved=false,tiltX=0,tiltY=0,smoothTiltX=0,smoothTiltY=0,pointer:number|null=null;
 let flipIndex=0,pressedOrb=false;
 // This excursion never advances the planet index or discards a football.
-let toTree=false,fromTree=false,fromDome=true;
+let toTree=false,fromTree=false;
+let domeStart:number|undefined=0;
 const homeVisible=()=>active&&!toTree;
 let tapTimer:ReturnType<typeof setTimeout>|undefined,lastTouchEnd=0,lastTapAt=0,lastTapX=0,lastTapY=0,lastDoubleBurst=-Infinity;
 function cancelTap(){if(tapTimer!==undefined)clearTimeout(tapTimer);tapTimer=undefined;}
@@ -315,6 +316,14 @@ const aurora=bindAurora(restoring=>(active||restoring)&&!dragging&&!blueprint.ac
   // Preserve that state rather than selecting a different planet on exit.
   if(open)warmTree.visited();
   toTree=open;fromTree=!open&&active;
+  // Loading accepts a tap as soon as the glass touches the bottom edge,
+  // just before the outgoing globe fully fades. Fold from this exact pose
+  // on that early reversal, not during an ordinary descent or browser Back
+  // above the horizon.
+  if(fromTree&&domeStart===undefined&&!reduced){
+    const {progress,radius}=scenePose();
+    if(y+radius>=height)domeStart=progress;
+  }
   targetX=width/2;targetY=homeVisible()?planetY(height):height;
   if(open)document.documentElement.dataset.aurora='true';
   else delete document.documentElement.dataset.aurora;
@@ -386,10 +395,10 @@ function tick(now:number){
   const daylight=day?1-dusk*dusk*(3-2*dusk):0;
   // Latch at each end so an interrupted drag retraces its curve instead
   // of switching radii mid-frame. Descents still use the original prism.
-  if(mix===0)fromDome=true;
-  else if(progress>.995)fromDome=false;
-  const rise=fromDome&&planetMix>0&&!reduced&&scene.renderer==='webgl'
-    ?domeReveal(progress,radius,modelScale):null;
+  if(mix===0)domeStart=0;
+  else if(progress>.995)domeStart=undefined;
+  const rise=domeStart!==undefined&&planetMix>0&&!reduced&&scene.renderer==='webgl'
+    ?domeReveal(progress,radius,modelScale,domeStart):null;
   scene.render({x,y,radius:rise?.glassRadius??radius,active:homeVisible()&&!blueprint.active,time:elapsed,dt,reduced,tiltX:smoothTiltX,tiltY:smoothTiltY,day:daylight,planetMix,orbit:orbit&&homeVisible(),threeParticles:planets.available});
   planets.render(x,y,radius,rise?.surfaceMix??planetMix,dt,reduced,day,scene.orbitBlend,scene.particleFrames);
   if(lastObjectName!==planets.objectName)syncObject();
